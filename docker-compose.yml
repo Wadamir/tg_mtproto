@@ -7,7 +7,9 @@ services:
     restart: unless-stopped
     ports:
       - "${MTPROTO_PORT}:3128"
-    command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
+    volumes:
+      - ./config.toml:/config.toml:ro
+    command: run /config.toml
 
   bot:
     build: .
