@@ -7,8 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "${MTPROTO_PORT}:3128"
-    # Используем корректный флаг для отключения валидации SNI-DNS
-    command: simple-run --allow-snis-mismatch 0.0.0.0:3128 ${MTPROTO_SECRET}
+    command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
 
   bot:
     build: .
