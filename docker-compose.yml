@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "${MTPROTO_PORT}:3128"
-    command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
+    command: simple-run -t 0.0.0.0:3128 ${MTPROTO_SECRET}
 
   bot:
     build: .
