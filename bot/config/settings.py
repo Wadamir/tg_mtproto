@@ -17,19 +17,8 @@ class Settings(BaseSettings):
     @field_validator("mtproto_secret")
     @classmethod
     def validate_mtproto_secret(cls, value: str) -> str:
-        """
-        Validates that the MTProto secret is a valid 32-character hexadecimal string.
-        Used for the official Telegram C++ proxy engine.
-        """
-        secret = value.strip()
-
-        # Check if the string consists of exactly 32 hexadecimal characters
-        if not re.match(r"^[0-9a-fA-F]{32}$", secret):
-            raise ValueError(
-                "MTProto secret must be exactly a 32-character hexadecimal string."
-            )
-
-        return secret
+        """Validates that the MTProto secret string is stripped."""
+        return value.strip()
 
     class Config:
         env_file = ".env"
