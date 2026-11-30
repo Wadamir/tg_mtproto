@@ -6,6 +6,8 @@ services:
     ports:
       - "${MTPROTO_PORT}:3128"
     # mgt автоматически подхватит секрет и замаскирует трафик под TLS_DOMAIN
+    environment:
+      - MTG_DEBUG=${APP_DEBUG:-false}
     command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
 
   bot:
