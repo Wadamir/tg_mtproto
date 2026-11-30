@@ -3,12 +3,12 @@ services:
     image: nineseconds/mtg:2
     container_name: telegram-proxy-mtproto
     restart: unless-stopped
-    ports:
-      - "${MTPROTO_PORT}:3128"
-    # mgt автоматически подхватит секрет и замаскирует трафик под TLS_DOMAIN
+    # host network avoids docker-proxy, which breaks mtg client socket options (SO_REUSEADDR)
+    network_mode: host
+    # домен для маскировки берётся из MTPROTO_SECRET
     environment:
       - MTG_DEBUG=${APP_DEBUG:-false}
-    command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
+    command: simple-run 0.0.0.0:${MTPROTO_PORT} ${MTPROTO_SECRET}
 
   bot:
     build: .
