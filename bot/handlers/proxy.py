@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, BufferedInputFile
 from bot.services.proxy import ProxyService
 
+# Defining the router locally
 router = Router()
 
 @router.message(Command("proxy"))
