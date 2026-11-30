@@ -9,7 +9,8 @@ services:
       - "${MTPROTO_PORT}:443"
     volumes:
       # forwarding the proxy configuration into the container
-      - ./proxy.conf:/etc/telegram/backend.conf:ro 
+      # - ./proxy.conf:/etc/telegram/backend.conf:ro 
+      - ./proxy-multi.conf:/data/proxy-multi.conf:ro
     environment:
       - SECRET=${MTPROTO_SECRET}
 
