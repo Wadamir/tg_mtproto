@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     mtproto_port: int = 443
     mtproto_secret: str
     server_public_ip: str
+    tls_domain: str | None = None
 
     @field_validator("mtproto_secret")
     @classmethod
@@ -23,5 +24,6 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"  # .env is shared with the proxy container
 
 settings = Settings()
