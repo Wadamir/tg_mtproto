@@ -2,7 +2,7 @@
 
 services:
   mtproto:
-    image: telegramofficial/mtproto-proxy:latest
+    image: telegrammessenger/proxy:latest
     container_name: telegram-proxy-mtproto
     restart: unless-stopped
     ports:
