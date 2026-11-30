@@ -1,8 +1,8 @@
-version: "3.9"
+# version: "3.9"
 
 services:
   mtproto:
-    image: telegramproxy/mtproto-proxy:latest
+    image: telegramofficial/mtproto-proxy:latest
     container_name: telegram-proxy-mtproto
     restart: unless-stopped
     ports:
