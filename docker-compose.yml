@@ -7,6 +7,9 @@ services:
     restart: unless-stopped
     ports:
       - "${MTPROTO_PORT}:443"
+    volumes:
+      # forwarding the proxy configuration into the container
+      - ./proxy.conf:/etc/telegram/proxy.conf:ro      
     environment:
       - SECRET=${MTPROTO_SECRET}
 
