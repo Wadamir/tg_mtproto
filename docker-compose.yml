@@ -13,6 +13,7 @@ services:
       - ./proxy-multi.conf:/data/proxy-multi.conf:ro
     environment:
       - SECRET=${MTPROTO_SECRET}
+      - TLS_DOMAIN=${TLS_DOMAIN}
 
   bot:
     build: .
