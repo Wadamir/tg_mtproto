@@ -1,19 +1,12 @@
-# version: "3.9"
-
 services:
   mtproto:
-    image: telegrammessenger/proxy:latest
+    image: nineseconds/mtg:2
     container_name: telegram-proxy-mtproto
     restart: unless-stopped
     ports:
-      - "${MTPROTO_PORT}:443"
-    volumes:
-      # forwarding the proxy configuration into the container
-      # - ./proxy.conf:/etc/telegram/backend.conf:ro 
-      - ./proxy-multi.conf:/data/proxy-multi.conf:ro
-    environment:
-      - SECRET=${MTPROTO_SECRET}
-      - TLS_DOMAIN=${TLS_DOMAIN}
+      - "${MTPROTO_PORT}:3128"
+    # mgt автоматически подхватит секрет и замаскирует трафик под TLS_DOMAIN
+    command: simple-run 0.0.0.0:3128 ${MTPROTO_SECRET}
 
   bot:
     build: .
