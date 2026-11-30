@@ -18,32 +18,15 @@ class Settings(BaseSettings):
     @classmethod
     def validate_mtproto_secret(cls, value: str) -> str:
         """
-        Validates that the MTProto secret is a correct Fake TLS hex string.
-        It must start with 'ee' and contain only valid hexadecimal characters.
-        The minimum length for 'ee' + 32 hex chars + encoded domain is 36+ chars.
+        Validates that the MTProto secret is a valid 32-character hexadecimal string.
+        Used for the official Telegram C++ proxy engine.
         """
-        # Clean the input from any accidental whitespaces
         secret = value.strip()
 
-        # Check if the secret starts with 'ee'
-        if not secret.startswith("ee"):
+        # Check if the string consists of exactly 32 hexadecimal characters
+        if not re.match(r"^[0-9a-fA-F]{32}$", secret):
             raise ValueError(
-                "MTProto Fake TLS secret must start with 'ee' prefix "
-                "for proper traffic emulation."
-            )
-
-        # Validate that the entire string consists of lowercase hexadecimal characters
-        if not re.match(r"^[0-9a-fA-F]+$", secret):
-            raise ValueError(
-                "MTProto secret must contain only valid hexadecimal characters (0-9, a-f)."
-            )
-
-        # A valid Fake TLS secret consists of 'ee' (2 chars) + 32 hex digits (16 bytes)
-        # plus the hex-encoded domain name at the end. Minimum length is usually 36+ chars.
-        if len(secret) < 36:
-            raise ValueError(
-                f"MTProto secret is too short ({len(secret)} chars). "
-                "It must contain 'ee' prefix, 32 hex digits, and hex-encoded domain."
+                "MTProto secret must be exactly a 32-character hexadecimal string."
             )
 
         return secret

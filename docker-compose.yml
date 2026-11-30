@@ -1,15 +1,14 @@
-# version: "3.9"
+version: "3.9"
 
 services:
   mtproto:
-    image: nineseconds/mtg:2
+    image: telegramproxy/mtproto-proxy:latest
     container_name: telegram-proxy-mtproto
     restart: unless-stopped
     ports:
-      - "${MTPROTO_PORT}:3128"
-    volumes:
-      - ./config.toml:/config.toml:ro
-    command: run /config.toml
+      - "${MTPROTO_PORT}:443"
+    environment:
+      - SECRET=${MTPROTO_SECRET}
 
   bot:
     build: .
