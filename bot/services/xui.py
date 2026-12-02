@@ -188,7 +188,10 @@ class XUIService:
                 )
 
             raise XUIServiceError(
-                "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                "Could not log in to 3X-UI: the panel returned success=false "
+                "with no error message. Verify exact XUI_USERNAME and XUI_PWD "
+                "(including special characters), and that the account is not "
+                "locked or protected by 2FA."
             )
 
         raise XUIServiceError(
