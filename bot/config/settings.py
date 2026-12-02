@@ -1,4 +1,4 @@
-from pydantic import ValidationError, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings
 from urllib.parse import urlparse
 
@@ -6,9 +6,11 @@ from urllib.parse import urlparse
 class Settings(BaseSettings):
     bot_token: str
     bot_admin_id: int | None = None
+    bot_moderator_ids_raw: str = Field(default="", alias="BOT_MODERATOR_IDS")
     app_env: str = "production"
     app_debug: bool = False
     db_path: str = "storage/db/bot.sqlite3"
+    vpn_duration_days: int = 7
     xui_access_url: str
     xui_api_token: str
     xui_username: str | None = None
@@ -48,6 +50,56 @@ class Settings(BaseSettings):
         if value in ("", None):
             return None
         return value
+
+    @field_validator("bot_moderator_ids_raw", mode="before")
+    @classmethod
+    def validate_moderator_ids_raw(cls, value):
+        if value in ("", None):
+            return ""
+        normalized = str(value).replace(";", ",").replace(" ", ",")
+        for item in normalized.split(","):
+            item = item.strip()
+            if item:
+                try:
+                    int(item)
+                except ValueError as exc:
+                    raise ValueError(
+                        "BOT_MODERATOR_IDS must contain Telegram ID integers separated by commas"
+                    ) from exc
+        return normalized.replace(",", ",")
+
+    @property
+    def bot_moderator_ids(self) -> list[int]:
+        if not self.bot_moderator_ids_raw:
+            return []
+        values = (
+            self.bot_moderator_ids_raw
+            .replace(";", ",")
+            .replace(" ", ",")
+            .split(",")
+        )
+        ids = []
+        for item in values:
+            item = item.strip()
+            if item:
+                try:
+                    ids.append(int(item))
+                except ValueError:
+                    raise ValueError(
+                        "BOT_MODERATOR_IDS must contain Telegram ID integers separated by commas"
+                    )
+        return ids
+
+    @field_validator("vpn_duration_days", mode="before")
+    @classmethod
+    def validate_vpn_duration_days(cls, value):
+        try:
+            days = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("VPN_DURATION_DAYS must be an integer") from exc
+        if days < 1:
+            raise ValueError("VPN_DURATION_DAYS must be at least 1")
+        return days
 
     @property
     def xui_panel_url(self) -> str:

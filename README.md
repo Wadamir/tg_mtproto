@@ -16,6 +16,14 @@ A minimal Telegram bot for user registration.
 - The bot sends the saved data back in a message.
 - `/register` creates a VPN client in 3X-UI, returns a QR code, and saves the
   issuance time and QR details in SQLite.
+- `/status` shows the remaining VPN registration period.
+- For `BOT_ADMIN_ID`, `/system`, `/users`, and `/stats` provide server,
+  registered-user, and bot statistics.
+- `BOT_MODERATOR_IDS` is an optional comma-separated list of Telegram IDs
+  with the same admin-command permissions. Separate IDs with commas, semicolons,
+  or spaces, for example: `BOT_MODERATOR_IDS=123456789,987654321`.
+- `VPN_DURATION_DAYS` controls the number of days assigned to each new VPN
+  registration. It must be an integer greater than zero.
 
 ## 3X-UI configuration
 
@@ -24,6 +32,7 @@ Set these values in `.env`:
 ```ini
 XUI_ACCESS_URL=replace_with_xui_access_url
 XUI_API_TOKEN=replace_with_xui_api_token
+VPN_DURATION_DAYS=7
 XUI_INBOUND_ID=replace_with_inbound_id
 XUI_VERIFY_SSL=false
 ```

@@ -10,6 +10,7 @@ class UserRepository:
         telegram_id: int,
         first_name: str | None,
         last_name: str | None,
+        username: str | None,
         registered_at: str,
         language: str,
     ) -> dict:
@@ -17,6 +18,7 @@ class UserRepository:
             telegram_id=telegram_id,
             first_name=first_name,
             last_name=last_name,
+            username=username,
             registered_at=registered_at,
             language=language,
         )
@@ -37,6 +39,7 @@ class UserRepository:
         qr_payload: str,
         qr_image_path: str,
         issued_at: str,
+        expires_at: str,
     ) -> dict:
         return self.database.save_vpn_registration(
             telegram_id=telegram_id,
@@ -45,4 +48,130 @@ class UserRepository:
             qr_payload=qr_payload,
             qr_image_path=qr_image_path,
             issued_at=issued_at,
+            expires_at=expires_at,
         )
+
+    def record_visit(
+        self,
+        telegram_id: int,
+        first_name: str | None,
+        last_name: str | None,
+        username: str | None,
+        visited_at: str,
+    ) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO user_visits (
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                    visited_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (telegram_id, first_name, last_name, username, visited_at),
+            )
+
+    def latest_vpn_registration(self, telegram_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM vpn_registrations
+                WHERE telegram_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (telegram_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def admin_users(self, limit: int = 50) -> list[dict]:
+        with self.database._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT
+                    u.telegram_id,
+                    u.first_name,
+                    u.last_name,
+                    u.username,
+                    u.registered_at,
+                    u.language,
+                    vr.issued_at,
+                    vr.expires_at,
+                    vr.xui_client_id
+                FROM users u
+                LEFT JOIN vpn_registrations vr
+                    ON vr.id = (
+                        SELECT vr2.id
+                        FROM vpn_registrations vr2
+                        WHERE vr2.telegram_id = u.telegram_id
+                        ORDER BY vr2.id DESC
+                        LIMIT 1
+                    )
+                ORDER BY u.registered_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def admin_stats(self, now: str) -> dict:
+        with self.database._connect() as connection:
+            total_users = connection.execute(
+                "SELECT COUNT(*) FROM users"
+            ).fetchone()[0]
+            total_registrations = connection.execute(
+                "SELECT COUNT(*) FROM vpn_registrations"
+            ).fetchone()[0]
+            total_visits = connection.execute(
+                "SELECT COUNT(*) FROM user_visits"
+            ).fetchone()[0]
+            active_vpn = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE expires_at != ''
+                  AND expires_at >= ?
+                """,
+                (now,),
+            ).fetchone()[0]
+            active_from_latest = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM users u
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM vpn_registrations vr
+                    WHERE vr.telegram_id = u.telegram_id
+                      AND vr.expires_at >= ?
+                      AND vr.id = (
+                          SELECT vr_latest.id
+                          FROM vpn_registrations vr_latest
+                          WHERE vr_latest.telegram_id = u.telegram_id
+                          ORDER BY vr_latest.id DESC
+                          LIMIT 1
+                      )
+                )
+                """,
+                (now,),
+            ).fetchone()[0]
+            today_prefix = now[:10]
+            registered_today = connection.execute(
+                "SELECT COUNT(*) FROM users WHERE substr(registered_at, 1, 10) = ?",
+                (today_prefix,),
+            ).fetchone()[0]
+            visits_today = connection.execute(
+                "SELECT COUNT(*) FROM user_visits WHERE substr(visited_at, 1, 10) = ?",
+                (today_prefix,),
+            ).fetchone()[0]
+
+        return {
+            "total_users": total_users,
+            "total_registrations": total_registrations,
+            "total_visits": total_visits,
+            "active_vpn": active_vpn,
+            "active_users": active_from_latest,
+            "registered_today": registered_today,
+            "visits_today": visits_today,
+        }

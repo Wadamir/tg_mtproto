@@ -1,0 +1,34 @@
+from aiogram import Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from bot.admin.commands import (
+    handle_admin_stats,
+    handle_admin_system,
+    handle_admin_users,
+)
+from bot.repositories.user_repository import UserRepository
+
+
+router = Router()
+
+
+@router.message(Command("system"))
+async def handle_moderator_system(message: Message) -> None:
+    await handle_admin_system(message)
+
+
+@router.message(Command("users"))
+async def handle_moderator_users(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    await handle_admin_users(message, user_repository)
+
+
+@router.message(Command("stats"))
+async def handle_moderator_stats(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    await handle_admin_stats(message, user_repository)

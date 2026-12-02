@@ -1,6 +1,3 @@
-"""
-Admin-related functionality.
+from bot.admin import commands
 
-Contains handlers, services or helpers
-used for bot administration and moderation.
-"""
+__all__ = ["commands"]

@@ -4,6 +4,7 @@ import ssl
 import uuid
 import socket
 import re
+from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
@@ -134,8 +135,10 @@ class XUIService:
         self,
         telegram_id: int,
         first_name: str | None,
+        registered_at: str,
         storage_path: str,
         issued_at: str,
+        duration_days: int,
     ) -> dict:
         ssl_context = None
         if not self.verify_ssl:
@@ -151,8 +154,21 @@ class XUIService:
             inbound = await self._get_inbound(session)
 
             client_id = str(uuid.uuid4())
-            email = f"tg-{telegram_id}-{client_id[:8]}"
-            await self._add_client(session, inbound, client_id, email, telegram_id)
+            registration_date = registered_at[:10]
+            email = f"tg_{telegram_id}_{registration_date}"
+            issued_at_dt = datetime.strptime(
+                issued_at,
+                "%Y-%m-%d %H:%M:%S UTC",
+            ).replace(tzinfo=timezone.utc)
+            expires_at_dt = issued_at_dt + timedelta(days=duration_days)
+            await self._add_client(
+                session,
+                inbound,
+                client_id,
+                email,
+                telegram_id,
+                int(expires_at_dt.timestamp() * 1000),
+            )
 
         payload = self._build_uri(inbound, client_id, email, first_name)
         qr_directory = Path(storage_path).parent / "qrcodes"
@@ -165,6 +181,7 @@ class XUIService:
             "xui_client_id": client_id,
             "qr_payload": payload,
             "qr_image_path": str(qr_path),
+            "expires_at": expires_at_dt.strftime("%Y-%m-%d %H:%M:%S UTC"),
         }
 
     async def _discover_base_path(self, session: aiohttp.ClientSession) -> None:
@@ -465,6 +482,7 @@ class XUIService:
         client_id: str,
         email: str,
         telegram_id: int,
+        expiry_time_ms: int,
     ) -> None:
         protocol = inbound.get("protocol", "").lower()
         if protocol == "vless":
@@ -473,11 +491,11 @@ class XUIService:
                 "email": email,
                 "limitIp": 0,
                 "totalGB": 0,
-                "expiryTime": 0,
                 "enable": True,
                 "flow": "xtls-rprx-vision",
                 "tgId": telegram_id,
-                "subId": str(uuid.uuid4()),
+                "expiryTime": expiry_time_ms,
+                "subId": email,
             }
         elif protocol == "vmess":
             client = {
@@ -485,10 +503,10 @@ class XUIService:
                 "email": email,
                 "limitIp": 0,
                 "totalGB": 0,
-                "expiryTime": 0,
                 "enable": True,
                 "tgId": telegram_id,
-                "subId": str(uuid.uuid4()),
+                "expiryTime": expiry_time_ms,
+                "subId": email,
             }
         elif protocol == "trojan":
             client = {
@@ -496,10 +514,10 @@ class XUIService:
                 "email": email,
                 "limitIp": 0,
                 "totalGB": 0,
-                "expiryTime": 0,
                 "enable": True,
                 "tgId": telegram_id,
-                "subId": str(uuid.uuid4()),
+                "expiryTime": expiry_time_ms,
+                "subId": email,
             }
         else:
             raise XUIServiceError(

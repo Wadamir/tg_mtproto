@@ -1,10 +1,12 @@
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
 class Database:
-    def __init__(self, database_path: str):
+    def __init__(self, database_path: str, vpn_duration_days: int = 7):
         self.database_path = Path(database_path)
+        self.vpn_duration_days = vpn_duration_days
 
     def initialize(self) -> None:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
@@ -15,11 +17,18 @@ class Database:
                     telegram_id INTEGER PRIMARY KEY,
                     first_name TEXT,
                     last_name TEXT,
+                    username TEXT,
                     registered_at TEXT NOT NULL,
                     language TEXT NOT NULL
                 )
                 """
             )
+            user_columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "username" not in user_columns:
+                connection.execute("ALTER TABLE users ADD COLUMN username TEXT")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS vpn_registrations (
@@ -30,7 +39,56 @@ class Database:
                     qr_payload TEXT NOT NULL,
                     qr_image_path TEXT NOT NULL,
                     issued_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL DEFAULT '',
                     FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
+                )
+                """
+            )
+            vpn_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(vpn_registrations)"
+                ).fetchall()
+            }
+            if "expires_at" not in vpn_columns:
+                connection.execute(
+                    "ALTER TABLE vpn_registrations "
+                    "ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''"
+                )
+            legacy_rows = connection.execute(
+                """
+                SELECT id, issued_at
+                FROM vpn_registrations
+                WHERE expires_at = ''
+                """
+            ).fetchall()
+            for legacy_row in legacy_rows:
+                try:
+                    issued_at = datetime.strptime(
+                        legacy_row["issued_at"],
+                        "%Y-%m-%d %H:%M:%S UTC",
+                    ).replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    continue
+                expires_at = (
+                    issued_at
+                    + timedelta(days=self.vpn_duration_days)
+                ).strftime(
+                    "%Y-%m-%d %H:%M:%S UTC"
+                )
+                connection.execute(
+                    "UPDATE vpn_registrations SET expires_at = ? WHERE id = ?",
+                    (expires_at, legacy_row["id"]),
+                )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS user_visits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    first_name TEXT,
+                    last_name TEXT,
+                    username TEXT,
+                    visited_at TEXT NOT NULL
                 )
                 """
             )
@@ -51,6 +109,7 @@ class Database:
         telegram_id: int,
         first_name: str | None,
         last_name: str | None,
+        username: str | None,
         registered_at: str,
         language: str,
     ) -> dict:
@@ -61,15 +120,24 @@ class Database:
                     telegram_id,
                     first_name,
                     last_name,
+                    username,
                     registered_at,
                     language
-                ) VALUES (?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(telegram_id) DO UPDATE SET
                     first_name = excluded.first_name,
                     last_name = excluded.last_name,
+                    username = excluded.username,
                     language = excluded.language
                 """,
-                (telegram_id, first_name, last_name, registered_at, language),
+                (
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                    registered_at,
+                    language,
+                ),
             )
             row = connection.execute(
                 "SELECT * FROM users WHERE telegram_id = ?",
@@ -86,6 +154,7 @@ class Database:
         qr_payload: str,
         qr_image_path: str,
         issued_at: str,
+        expires_at: str,
     ) -> dict:
         with self._connect() as connection:
             cursor = connection.execute(
@@ -96,8 +165,9 @@ class Database:
                     xui_client_id,
                     qr_payload,
                     qr_image_path,
-                    issued_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    issued_at,
+                    expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     telegram_id,
@@ -106,6 +176,7 @@ class Database:
                     qr_payload,
                     qr_image_path,
                     issued_at,
+                    expires_at,
                 ),
             )
             row = connection.execute(
