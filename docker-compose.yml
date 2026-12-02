@@ -1,7 +1,7 @@
 services:
   bot:
     build: .
-    container_name: telegram-onboarding-bot
+    container_name: xray-bot
     network_mode: host
     env_file:
       - .env

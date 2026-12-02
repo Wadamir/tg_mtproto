@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 
 # Configuration and path variables
-BOT_CONTAINER_NAME := telegram-onboarding-bot
+BOT_CONTAINER_NAME := xray-bot
 DB_FILE_PATH := storage/db/bot.sqlite3
 
 .PHONY: help up down restart status logs clean db-reset full-reset update restart-bot
