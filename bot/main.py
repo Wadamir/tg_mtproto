@@ -10,6 +10,10 @@ logging.basicConfig(level=logging.INFO)
 
 
 async def main():
+    logger = logging.getLogger(__name__)
+    logger.info("Application configuration loaded [success]")
+    logger.info("3X-UI Access URL configured: %s [success]", settings.xui_access_url)
+
     xui = XUIService(
         panel_url=settings.xui_panel_url,
         host_header=settings.xui_panel_host_header,
@@ -26,8 +30,10 @@ async def main():
 
     # Factory method creates initialized bot and dispatcher instances
     bot, dp = setup_bot()
+    logger.info("Bot dispatcher and routers initialized [success]")
 
     # Start long polling
+    logger.info("Starting Telegram polling [success]")
     await dp.start_polling(bot)
 
 

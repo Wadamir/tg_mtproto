@@ -124,6 +124,11 @@ class XUIService:
         logger.info(
             "3X-UI startup check: Bearer API token authenticated [success]"
         )
+        inbound_count = len(data.get("obj") or []) if isinstance(data.get("obj"), list) else None
+        logger.info(
+            "3X-UI startup check: inbound API reachable; inbound_count=%s [success]",
+            inbound_count if inbound_count is not None else "unknown",
+        )
 
     async def create_registration(
         self,
@@ -472,6 +477,7 @@ class XUIService:
                 "enable": True,
                 "flow": "xtls-rprx-vision",
                 "tgId": telegram_id,
+                "subId": str(uuid.uuid4()),
             }
         elif protocol == "vmess":
             client = {
@@ -482,6 +488,7 @@ class XUIService:
                 "expiryTime": 0,
                 "enable": True,
                 "tgId": telegram_id,
+                "subId": str(uuid.uuid4()),
             }
         elif protocol == "trojan":
             client = {
@@ -492,61 +499,50 @@ class XUIService:
                 "expiryTime": 0,
                 "enable": True,
                 "tgId": telegram_id,
+                "subId": str(uuid.uuid4()),
             }
         else:
             raise XUIServiceError(
                 f"Unsupported 3X-UI inbound protocol: {protocol or 'unknown'}"
             )
 
-        settings = inbound.get("settings")
-        try:
-            inbound_settings = json.loads(settings) if isinstance(settings, str) else settings
-        except json.JSONDecodeError as exc:
-            raise XUIServiceError("Invalid settings JSON in 3X-UI inbound") from exc
+        url = self.panel_url + "panel/api/clients/add"
+        async with session.post(
+            url,
+            json={
+                "client": client,
+                "inboundIds": [int(inbound["id"])],
+            },
+            headers=self._request_headers({
+                "Accept": "application/json, text/plain, */*",
+                "X-Requested-With": "XMLHttpRequest",
+                "Content-Type": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not add 3X-UI client, HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid /panel/api/clients/add JSON"
+                ) from exc
 
-        inbound_settings = dict(inbound_settings or {})
-        clients = list(inbound_settings.get("clients") or [])
-        clients.append(client)
-        inbound_settings["clients"] = clients
-
-        data = None
-        last_status = None
-        for base_url in self._base_url_candidates():
-            url = base_url + "panel/api/inbounds/addClient"
-            async with session.post(
-                url,
-                json={"id": int(inbound["id"]), "settings": json.dumps(inbound_settings)},
-                headers=self._request_headers({
-                    "Accept": "application/json, text/plain, */*",
-                    "X-Requested-With": "XMLHttpRequest",
-                    "Content-Type": "application/json",
-                }),
-            ) as response:
-                text = await response.text()
-                last_status = response.status
-                if response.status == 404:
-                    continue
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not add 3X-UI client, HTTP {response.status}: {text[:200]}"
-                    )
-
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError("3X-UI returned invalid addClient JSON") from exc
-                self.panel_url = base_url
-                break
-
-        if data is None:
+        if not isinstance(data, dict) or data.get("success") is not True:
+            message = data.get("msg") if isinstance(data, dict) else ""
             raise XUIServiceError(
-                f"Could not find 3X-UI addClient API (HTTP {last_status})"
+                f"Could not add 3X-UI client: {message or 'success=false'}"
             )
 
-        if not data.get("success"):
-            raise XUIServiceError(
-                f"Could not add 3X-UI client: {data.get('msg', 'unknown error')}"
-            )
+        logger.info(
+            "3X-UI client created: inbound_id=%s email=%s [success]",
+            inbound["id"],
+            email,
+        )
 
     def _get_stream_settings(self, inbound: dict) -> dict:
         stream = inbound.get("streamSettings")
