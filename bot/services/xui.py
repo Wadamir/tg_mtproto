@@ -125,44 +125,71 @@ class XUIService:
     async def _login(self, session: aiohttp.ClientSession) -> None:
         for base_url in self._base_url_candidates():
             url = base_url + "login"
-            async with session.post(
-                url,
-                json={
+            login_attempts = (
+                {"json": {
                     "username": self.username,
                     "password": self.password,
                     "twoFactorCode": "",
-                },
-            ) as response:
-                text = await response.text()
-                if response.status == 404:
-                    continue
-                if response.status in (401, 403):
-                    raise XUIServiceError(
-                        "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
-                    )
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"3X-UI login failed with HTTP {response.status}: {text[:200]}"
-                    )
+                }},
+                {"data": {
+                    "username": self.username,
+                    "password": self.password,
+                    "twoFactorCode": "",
+                }},
+            )
+            panel_message = ""
+            not_found = False
 
-                try:
-                    data = await response.json()
-                except aiohttp.ContentTypeError:
-                    raise XUIServiceError(
-                        "Could not log in to 3X-UI: the login path is invalid "
-                        "(check XUI_ACCESS_URL)."
-                    )
+            for request_kwargs in login_attempts:
+                async with session.post(url, **request_kwargs) as response:
+                    text = await response.text()
+                    if response.status == 404:
+                        not_found = True
+                        break
+                    if response.status in (401, 403):
+                        raise XUIServiceError(
+                            "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                        )
+                    if response.status != 200:
+                        raise XUIServiceError(
+                            f"3X-UI login failed with HTTP {response.status}: {text[:200]}"
+                        )
 
-                if data and data.get("success") is False:
+                    try:
+                        data = json.loads(text)
+                    except json.JSONDecodeError:
+                        raise XUIServiceError(
+                            "Could not log in to 3X-UI: the login path is invalid "
+                            "(check XUI_ACCESS_URL)."
+                        )
+
+                    if not isinstance(data, dict):
+                        raise XUIServiceError(
+                            "Could not log in to 3X-UI: unexpected login response."
+                        )
+                    if data.get("success") is True:
+                        self.panel_url = base_url
+                        return
+
+                    panel_message = str(data.get("msg") or "").strip()
+
+            if not_found and not panel_message:
+                continue
+
+            if panel_message:
+                lower_message = panel_message.lower()
+                if "2fa" in lower_message or "two factor" in lower_message:
                     raise XUIServiceError(
-                        "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                        "3X-UI requires 2FA. Configure a login account without 2FA "
+                        "for XUI_USERNAME."
                     )
-                if not data or data.get("success") is not True:
-                    raise XUIServiceError(
-                        "Could not log in to 3X-UI: invalid login path or unexpected response."
-                    )
-                self.panel_url = base_url
-                return
+                raise XUIServiceError(
+                    f"Could not log in to 3X-UI: {panel_message}"
+                )
+
+            raise XUIServiceError(
+                "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+            )
 
         raise XUIServiceError(
             "Incorrect 3X-UI Access URL: login endpoint was not found "
