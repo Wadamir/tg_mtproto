@@ -43,12 +43,21 @@ class XUIService:
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(connector=connector) as session:
+            logger.info(
+                "3X-UI startup check: panel_url=%s verify_ssl=%s",
+                self.panel_url,
+                self.verify_ssl,
+            )
             try:
                 await self._discover_base_path(session)
             except aiohttp.ClientError as exc:
                 raise XUIServiceError(
                     "Could not connect to 3X-UI. Check XUI_ACCESS_URL."
                 ) from exc
+            logger.info(
+                "3X-UI startup check: panel page reachable at %s [success]",
+                self.panel_url,
+            )
             await self._login(session)
 
     async def create_registration(
@@ -129,37 +138,70 @@ class XUIService:
     async def _login(self, session: aiohttp.ClientSession) -> None:
         for base_url in self._base_url_candidates():
             url = base_url + "login"
+            request_headers = {
+                "Accept": "application/json, text/plain, */*",
+                "X-Requested-With": "XMLHttpRequest",
+                "Origin": base_url.rstrip("/"),
+                "Referer": base_url,
+            }
             login_attempts = (
                 {"json": {
                     "username": self.username,
                     "password": self.password,
                     "twoFactorCode": "",
-                }},
+                }, "headers": request_headers},
                 {"data": {
                     "username": self.username,
                     "password": self.password,
                     "twoFactorCode": "",
-                }},
+                }, "headers": request_headers},
             )
             panel_message = ""
             not_found = False
+            forbidden = False
 
             for request_kwargs in login_attempts:
-                async with session.post(url, **request_kwargs) as response:
+                payload_format = "json" if "json" in request_kwargs else "form"
+                request_body = request_kwargs.pop(payload_format if payload_format == "json" else "data", None)
+                headers = request_kwargs.pop("headers", {})
+                logger.info(
+                    "3X-UI startup check: trying login endpoint %s using %s",
+                    url,
+                    payload_format,
+                )
+                async with session.post(
+                    url,
+                    json=request_body if payload_format == "json" else None,
+                    data=request_body if payload_format == "form" else None,
+                    headers=headers,
+                ) as response:
                     text = await response.text()
+                    safe_headers = {
+                        key: value
+                        for key, value in response.headers.items()
+                        if key.lower() not in {"set-cookie", "authorization", "proxy-authenticate"}
+                    }
                     logger.warning(
-                        "3X-UI login response: url=%s status=%s payload_format=%s body=%s",
+                        "3X-UI login response: url=%s status=%s "
+                        "payload_format=%s content_type=%s body=%s "
+                        "response_headers=%s",
                         url,
                         response.status,
-                        "json" if "json" in request_kwargs else "form",
+                        payload_format,
+                        response.headers.get("Content-Type", ""),
                         text[:500],
+                        safe_headers,
                     )
                     if response.status == 404:
                         not_found = True
                         break
                     if response.status in (401, 403):
+                        if response.status == 403:
+                            forbidden = True
+                            continue
                         raise XUIServiceError(
-                            "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                            "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD "
+                            "or an account authentication rule."
                         )
                     if response.status != 200:
                         raise XUIServiceError(
@@ -180,12 +222,25 @@ class XUIService:
                         )
                     if data.get("success") is True:
                         self.panel_url = base_url
+                        logger.info(
+                            "3X-UI startup check: login succeeded "
+                            "with XUI_USERNAME [success]"
+                        )
                         return
 
                     panel_message = str(data.get("msg") or "").strip()
 
             if not_found and not panel_message:
                 continue
+
+            if forbidden:
+                raise XUIServiceError(
+                    "3X-UI login returned HTTP 403 Forbidden for both JSON and form "
+                    "payloads. This is likely IP/login protection, CSRF/blocking "
+                    "rules, or an account locked after failed attempts. Verify "
+                    "XUI_USERNAME and XUI_PWD, disable 2FA for this dedicated "
+                    "account, and check the 3X-UI login/IP protection logs."
+                )
 
             if panel_message:
                 lower_message = panel_message.lower()
