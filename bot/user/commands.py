@@ -218,6 +218,64 @@ async def handle_status(
     )
 
 
+@router.message(F.text)
+async def handle_text_menu(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    user = user_repository.get(message.from_user.id)
+    language = user["language"] if user else "en"
+
+    if message.text == text(language, "command_help"):
+        await message.answer(text(language, "vpn_help"))
+        return
+
+    if message.text == text(language, "command_qr"):
+        if user is None:
+            await message.answer(text(language, "choose_language_first"))
+            return
+        registration = user_repository.latest_vpn_registration(message.from_user.id)
+        if registration and registration["qr_image_path"]:
+            try:
+                with open(registration["qr_image_path"], "rb") as qr_file:
+                    image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+                await message.answer_photo(photo=image)
+                return
+            except FileNotFoundError:
+                pass
+        await handle_register(message, user_repository)
+        return
+
+    role_labels = {
+        text(language, "role_user"): "user",
+        text(language, "role_moderator"): "moderator",
+        text(language, "role_admin"): "admin",
+    }
+    role = role_labels.get(message.text)
+    if role:
+        available = ["user"]
+        if message.from_user.id in settings.bot_moderator_ids:
+            available.append("moderator")
+        if settings.bot_admin_id == message.from_user.id:
+            available.append("admin")
+        if role not in available:
+            await message.answer(text(language, "admin_access_denied"))
+            return
+        user_repository.set_active_role(message.from_user.id, role)
+        await message.answer(
+            text(
+                language,
+                "role_changed",
+                role=text(language, f"role_{role}"),
+            ),
+            reply_markup=(
+                privileged_command_keyboard(language)
+                if role in ("admin", "moderator")
+                else command_keyboard(language)
+            ),
+        )
+
+
 @router.message(F.text.startswith("/"))
 async def handle_unknown_command(
     message: Message,

@@ -46,6 +46,7 @@ class Database:
                     qr_image_path TEXT NOT NULL,
                     issued_at TEXT NOT NULL,
                     expires_at TEXT NOT NULL DEFAULT '',
+                    deleted_from_xui INTEGER NOT NULL DEFAULT 0,
                     FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
                 )
                 """
@@ -60,6 +61,11 @@ class Database:
                 connection.execute(
                     "ALTER TABLE vpn_registrations "
                     "ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''"
+                )
+            if "deleted_from_xui" not in vpn_columns:
+                connection.execute(
+                    "ALTER TABLE vpn_registrations "
+                    "ADD COLUMN deleted_from_xui INTEGER NOT NULL DEFAULT 0"
                 )
             legacy_rows = connection.execute(
                 """
@@ -95,6 +101,21 @@ class Database:
                     last_name TEXT,
                     username TEXT,
                     visited_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vpn_limit_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    xui_client_id TEXT NOT NULL,
+                    xui_inbound_id INTEGER,
+                    used_bytes INTEGER NOT NULL DEFAULT 0,
+                    limit_bytes INTEGER NOT NULL DEFAULT 0,
+                    reason TEXT NOT NULL,
+                    detected_at TEXT NOT NULL,
+                    deleted_from_xui INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )

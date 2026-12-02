@@ -1,4 +1,9 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 from bot.i18n import language_codes, language_flag, language_name, text
 
 
@@ -15,20 +20,16 @@ def language_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def command_keyboard(language: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
+def command_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
             [
-                InlineKeyboardButton(
-                    text=text(language, "command_help"),
-                    callback_data="command_help",
-                ),
-                InlineKeyboardButton(
-                    text=text(language, "command_qr"),
-                    callback_data="command_qr",
-                ),
-            ]
-        ]
+                KeyboardButton(text=text(language, "command_help")),
+                KeyboardButton(text=text(language, "command_qr")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
     )
 
 
@@ -36,49 +37,35 @@ def role_keyboard(
     language: str,
     active_role: str,
     roles: list[str],
-) -> InlineKeyboardMarkup:
-    buttons = []
+) -> ReplyKeyboardMarkup:
+    rows = []
     for role in roles:
         label = text(language, f"role_{role}")
         if role == active_role:
             label = f"• {label}"
-        buttons.append(
-            InlineKeyboardButton(
-                text=label,
-                callback_data=f"role_{role}",
-            )
-        )
-    return InlineKeyboardMarkup(inline_keyboard=[buttons])
+        rows.append([KeyboardButton(text=label)])
+    return ReplyKeyboardMarkup(
+        keyboard=rows,
+        resize_keyboard=True,
+        is_persistent=True,
+    )
 
 
-def privileged_command_keyboard(language: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
+def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
             [
-                InlineKeyboardButton(
-                    text=text(language, "command_help"),
-                    callback_data="command_help",
-                ),
-                InlineKeyboardButton(
-                    text=text(language, "command_qr"),
-                    callback_data="command_qr",
-                ),
+                KeyboardButton(text=text(language, "command_help")),
+                KeyboardButton(text=text(language, "command_qr")),
             ],
             [
-                InlineKeyboardButton(
-                    text=text(language, "command_system"),
-                    callback_data="command_system",
-                ),
-                InlineKeyboardButton(
-                    text=text(language, "command_users"),
-                    callback_data="command_users",
-                ),
+                KeyboardButton(text=text(language, "command_system")),
+                KeyboardButton(text=text(language, "command_users")),
             ],
             [
-                InlineKeyboardButton(
-                    text=text(language, "command_stats"),
-                    callback_data="command_stats",
-                )
+                KeyboardButton(text=text(language, "command_stats")),
             ],
-        ]
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
     )

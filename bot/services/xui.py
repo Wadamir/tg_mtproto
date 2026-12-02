@@ -411,6 +411,79 @@ class XUIService:
         parsed = urlparse(self.panel_url)
         return candidates
 
+    async def list_client_usage(self) -> list[dict]:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            url = self.panel_url + "panel/api/clients/list"
+            async with session.get(
+                url,
+                headers=self._request_headers({
+                    "Accept": "application/json",
+                }),
+            ) as response:
+                text = await response.text()
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not read 3X-UI clients, HTTP {response.status}: "
+                        f"{text[:500]}"
+                    )
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError(
+                        "3X-UI returned invalid clients/list JSON"
+                    ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not read 3X-UI clients: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+        return data.get("obj") or []
+
+    async def delete_client(self, email: str) -> None:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        encoded_email = quote(email, safe="")
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            url = self.panel_url + f"panel/api/clients/del/{encoded_email}"
+            async with session.post(
+                url,
+                headers=self._request_headers({
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                }),
+            ) as response:
+                text = await response.text()
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not delete 3X-UI client, HTTP {response.status}: "
+                        f"{text[:500]}"
+                    )
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError(
+                        "3X-UI returned invalid clients/del JSON"
+                    ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not delete 3X-UI client: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
         data = None
         last_status = None

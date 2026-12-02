@@ -93,6 +93,70 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def active_vpn_registrations(self) -> list[dict]:
+        with self.database._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT vr.*, u.language
+                FROM vpn_registrations vr
+                JOIN users u ON u.telegram_id = vr.telegram_id
+                WHERE vr.deleted_from_xui = 0
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_limit_event(
+        self,
+        telegram_id: int,
+        xui_client_id: str,
+        xui_inbound_id: int | None,
+        used_bytes: int,
+        limit_bytes: int,
+        reason: str,
+        detected_at: str,
+    ) -> None:
+        with self.database._connect() as connection:
+            exists = connection.execute(
+                """
+                SELECT 1 FROM vpn_limit_events
+                WHERE telegram_id = ? AND xui_client_id = ? AND reason = ?
+                LIMIT 1
+                """,
+                (telegram_id, xui_client_id, reason),
+            ).fetchone()
+            if exists:
+                return
+            connection.execute(
+                """
+                INSERT INTO vpn_limit_events (
+                    telegram_id,
+                    xui_client_id,
+                    xui_inbound_id,
+                    used_bytes,
+                    limit_bytes,
+                    reason,
+                    detected_at,
+                    deleted_from_xui
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                """,
+                (
+                    telegram_id,
+                    xui_client_id,
+                    xui_inbound_id,
+                    used_bytes,
+                    limit_bytes,
+                    reason,
+                    detected_at,
+                ),
+            )
+
+    def mark_registration_deleted(self, registration_id: int) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                "UPDATE vpn_registrations SET deleted_from_xui = 1 WHERE id = ?",
+                (registration_id,),
+            )
+
     def admin_users(self, limit: int = 50) -> list[dict]:
         with self.database._connect() as connection:
             rows = connection.execute(

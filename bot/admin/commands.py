@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from html import escape
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -11,6 +11,7 @@ from bot.admin.access import is_privileged
 from bot.config.settings import settings
 from bot.i18n import text
 from bot.repositories.user_repository import UserRepository
+from bot.i18n import text
 
 
 router = Router()
@@ -161,3 +162,21 @@ async def handle_admin_stats(
             visits_today=stats["visits_today"],
         )
     )
+
+
+@router.message(F.text)
+async def handle_admin_text_menu(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    if not _admin(message, user_repository, "admin"):
+        return
+
+    user = user_repository.get(message.from_user.id)
+    language = user["language"] if user else "ru"
+    if message.text == text(language, "command_system"):
+        await handle_admin_system(message, user_repository, "admin")
+    elif message.text == text(language, "command_users"):
+        await handle_admin_users(message, user_repository, "admin")
+    elif message.text == text(language, "command_stats"):
+        await handle_admin_stats(message, user_repository, "admin")

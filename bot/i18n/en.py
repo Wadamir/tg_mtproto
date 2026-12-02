@@ -25,11 +25,21 @@ MESSAGES = {
     "command_help": "📖 Help",
     "command_qr": "🔲 QR",
     "vpn_help": (
-        "How to connect:\n"
-        "1. Download the Stresand app for your device.\n"
-        "2. Press QR in this bot and open/capture the configuration image.\n"
-        "3. Add the QR to Stresand using its scan/import function.\n"
-        "4. Activate the added configuration and check the connection."
+        "How to connect Streisand:\n\n"
+        "1. Install the app:\n"
+        "   Apple iPhone/iPad: https://apps.apple.com/us/app/streisand/id6450534064\n"
+        "   Android: https://play.google.com/store/apps/details?id=app.streisand.vpn\n\n"
+        "2. In the bot, press <b>QR</b> or use /register.\n"
+        "   The bot creates a personal configuration and sends its QR code.\n\n"
+        "3. Open Streisand and allow camera access.\n"
+        "   Choose <b>Scan QR code</b>, <b>Add configuration</b>, or the <b>+</b> button.\n"
+        "   Point the camera at the QR image in Telegram, or save the image and select it with <b>Import QR</b>.\n\n"
+        "4. If a list of configurations is shown, select the new profile.\n"
+        "   Give it a recognizable name only if Streisand asks for it.\n\n"
+        "5. Press <b>Connect</b> / <b>Start</b>.\n"
+        "   Grant VPN permission to your device on the first connection.\n\n"
+        "6. Keep the app running in the background and verify that the VPN status is connected.\n"
+        "   If the profile does not connect, try another network or disable airplane mode, then reconnect."
     ),
     "admin_available_commands": (
         "Administrator/moderator commands:\n"

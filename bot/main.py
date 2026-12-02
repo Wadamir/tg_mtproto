@@ -6,6 +6,7 @@ from aiogram.exceptions import TelegramNetworkError
 from bot.config.settings import settings
 from bot.setup import setup_bot
 from bot.services.xui import XUIService, XUIServiceError
+from bot.workers.client_limits import run_client_limit_worker
 
 logging.basicConfig(level=logging.INFO)
 
@@ -32,6 +33,12 @@ async def main():
     # Factory method creates initialized bot and dispatcher instances
     bot, dp = setup_bot()
     logger.info("Bot dispatcher and routers initialized [success]")
+    repository = dp.workflow_data["user_repository"]
+    limit_worker = asyncio.create_task(
+        run_client_limit_worker(repository),
+        name="3x-ui-client-limit-worker",
+    )
+    logger.info("3X-UI client limit worker started [success]")
 
     # Start long polling
     logger.info("Starting Telegram polling [success]")
