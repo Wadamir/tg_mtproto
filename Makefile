@@ -71,7 +71,7 @@ full-reset: clean
 	else \
 		docker compose down; \
 	fi
-	docker compose build --no-cache
+	docker compose build --no-cache || (sleep 10 && docker compose build --no-cache)
 	docker compose up -d
 	$(MAKE) clean
 	@echo "Forced clean pipeline full-reset execution completed successfully."
