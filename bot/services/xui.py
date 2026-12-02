@@ -5,7 +5,7 @@ import uuid
 import socket
 import re
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlparse
 
 import aiohttp
 import qrcode
@@ -29,6 +29,23 @@ class XUIService:
         self.password = password
         self.inbound_id = inbound_id
         self.verify_ssl = verify_ssl
+
+    async def verify_connection(self) -> None:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            try:
+                await self._discover_base_path(session)
+            except aiohttp.ClientError as exc:
+                raise XUIServiceError(
+                    "Could not connect to 3X-UI. Check XUI_PANEL_HOST and XUI_PANEL_PORT."
+                ) from exc
+            await self._login(session)
 
     async def create_registration(
         self,
@@ -71,6 +88,14 @@ class XUIService:
             if response.status not in (200, 301, 302, 303, 307, 308):
                 return
             html = await response.text()
+            final_url = str(response.url)
+
+        final_path = urlparse(final_url).path
+        if final_path and final_path.rstrip("/") != "":
+            base_path = final_path.rstrip("/")
+            if base_path != "/" and "/assets/" not in base_path:
+                self.panel_url = f"{final_url.rstrip('/')}/"
+                return
 
         match = re.search(
             r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
@@ -93,40 +118,82 @@ class XUIService:
                 self.panel_url = f"{self.panel_url}{prefix}/"
 
     async def _login(self, session: aiohttp.ClientSession) -> None:
-        url = self.panel_url + "login"
-        async with session.post(
-            url,
-            data={"username": self.username, "password": self.password},
-        ) as response:
-            text = await response.text()
-            if response.status != 200:
-                raise XUIServiceError(
-                    f"3X-UI login failed with HTTP {response.status}: {text[:200]}"
-                )
+        for base_url in self._base_url_candidates():
+            url = base_url + "login"
+            async with session.post(
+                url,
+                data={"username": self.username, "password": self.password},
+            ) as response:
+                text = await response.text()
+                if response.status == 404:
+                    continue
+                if response.status in (401, 403):
+                    raise XUIServiceError(
+                        "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                    )
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"3X-UI login failed with HTTP {response.status}: {text[:200]}"
+                    )
 
-            try:
-                data = await response.json()
-            except aiohttp.ContentTypeError:
-                data = None
+                try:
+                    data = await response.json()
+                except aiohttp.ContentTypeError:
+                    raise XUIServiceError(
+                        "Could not log in to 3X-UI: the login path is invalid "
+                        "(check XUI_PANEL_HOST, XUI_PANEL_PORT, and the panel web path)."
+                    )
 
-            if data and data.get("success") is False:
-                raise XUIServiceError(
-                    f"3X-UI rejected login: {data.get('msg', 'unknown error')}"
-                )
+                if data and data.get("success") is False:
+                    raise XUIServiceError(
+                        "Could not log in to 3X-UI: invalid XUI_USERNAME or XUI_PWD."
+                    )
+                if not data or data.get("success") is not True:
+                    raise XUIServiceError(
+                        "Could not log in to 3X-UI: invalid login path or unexpected response."
+                    )
+                self.panel_url = base_url
+                return
+
+        raise XUIServiceError(
+            "Incorrect 3X-UI path or port: login endpoint was not found "
+            "at XUI_PANEL_HOST and XUI_PANEL_PORT."
+        )
+
+    def _base_url_candidates(self) -> list[str]:
+        candidates = [self.panel_url.rstrip("/") + "/"]
+        parsed = urlparse(self.panel_url)
+        root = f"{parsed.scheme}://{parsed.netloc}/"
+        if root not in candidates:
+            candidates.append(root)
+        return candidates
 
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
-        url = self.panel_url + "panel/api/inbounds/list"
-        async with session.get(url) as response:
-            text = await response.text()
-            if response.status != 200:
-                raise XUIServiceError(
-                    f"Could not read 3X-UI inbounds, HTTP {response.status}: {text[:200]}"
-                )
+        data = None
+        last_status = None
+        for base_url in self._base_url_candidates():
+            url = base_url + "panel/api/inbounds/list"
+            async with session.get(url) as response:
+                text = await response.text()
+                last_status = response.status
+                if response.status == 404:
+                    continue
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not read 3X-UI inbounds, HTTP {response.status}: {text[:200]}"
+                    )
 
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError as exc:
-                raise XUIServiceError("3X-UI returned invalid inbound JSON") from exc
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError("3X-UI returned invalid inbound JSON") from exc
+                self.panel_url = base_url
+                break
+
+        if data is None:
+            raise XUIServiceError(
+                f"Could not find 3X-UI inbound API (HTTP {last_status})"
+            )
 
         if not data.get("success"):
             raise XUIServiceError(
@@ -215,26 +282,39 @@ class XUIService:
         clients.append(client)
         inbound_settings["clients"] = clients
 
-        url = self.panel_url + "panel/api/inbounds/addClient"
-        async with session.post(
-            url,
-            json={"id": int(inbound["id"]), "settings": json.dumps(inbound_settings)},
-        ) as response:
-            text = await response.text()
-            if response.status != 200:
-                raise XUIServiceError(
-                    f"Could not add 3X-UI client, HTTP {response.status}: {text[:200]}"
-                )
+        data = None
+        last_status = None
+        for base_url in self._base_url_candidates():
+            url = base_url + "panel/api/inbounds/addClient"
+            async with session.post(
+                url,
+                json={"id": int(inbound["id"]), "settings": json.dumps(inbound_settings)},
+            ) as response:
+                text = await response.text()
+                last_status = response.status
+                if response.status == 404:
+                    continue
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not add 3X-UI client, HTTP {response.status}: {text[:200]}"
+                    )
 
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError as exc:
-                raise XUIServiceError("3X-UI returned invalid addClient JSON") from exc
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError("3X-UI returned invalid addClient JSON") from exc
+                self.panel_url = base_url
+                break
 
-            if not data.get("success"):
-                raise XUIServiceError(
-                    f"Could not add 3X-UI client: {data.get('msg', 'unknown error')}"
-                )
+        if data is None:
+            raise XUIServiceError(
+                f"Could not find 3X-UI addClient API (HTTP {last_status})"
+            )
+
+        if not data.get("success"):
+            raise XUIServiceError(
+                f"Could not add 3X-UI client: {data.get('msg', 'unknown error')}"
+            )
 
     def _get_stream_settings(self, inbound: dict) -> dict:
         stream = inbound.get("streamSettings")
