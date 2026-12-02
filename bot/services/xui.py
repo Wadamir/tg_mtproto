@@ -1,0 +1,357 @@
+import base64
+import json
+import ssl
+import uuid
+import socket
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+import aiohttp
+import qrcode
+
+
+class XUIServiceError(RuntimeError):
+    pass
+
+
+class XUIService:
+    def __init__(
+        self,
+        panel_url: str,
+        username: str,
+        password: str,
+        inbound_id: int | None = None,
+        verify_ssl: bool = False,
+    ):
+        self.panel_url = panel_url.rstrip("/") + "/"
+        self.username = username
+        self.password = password
+        self.inbound_id = inbound_id
+        self.verify_ssl = verify_ssl
+
+    async def create_registration(
+        self,
+        telegram_id: int,
+        first_name: str | None,
+        storage_path: str,
+        issued_at: str,
+    ) -> dict:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            await self._login(session)
+            inbound = await self._get_inbound(session)
+
+            client_id = str(uuid.uuid4())
+            email = f"tg-{telegram_id}-{client_id[:8]}"
+            await self._add_client(session, inbound, client_id, email, telegram_id)
+
+        payload = self._build_uri(inbound, client_id, email, first_name)
+        qr_directory = Path(storage_path).parent / "qrcodes"
+        qr_directory.mkdir(parents=True, exist_ok=True)
+        qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
+        qrcode.make(payload).save(qr_path)
+
+        return {
+            "xui_inbound_id": int(inbound["id"]),
+            "xui_client_id": client_id,
+            "qr_payload": payload,
+            "qr_image_path": str(qr_path),
+        }
+
+    async def _login(self, session: aiohttp.ClientSession) -> None:
+        url = self.panel_url + "login"
+        async with session.post(
+            url,
+            data={"username": self.username, "password": self.password},
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"3X-UI login failed with HTTP {response.status}: {text[:200]}"
+                )
+
+            try:
+                data = await response.json()
+            except aiohttp.ContentTypeError:
+                data = None
+
+            if data and data.get("success") is False:
+                raise XUIServiceError(
+                    f"3X-UI rejected login: {data.get('msg', 'unknown error')}"
+                )
+
+    async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
+        url = self.panel_url + "panel/api/inbounds/list"
+        async with session.get(url) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not read 3X-UI inbounds, HTTP {response.status}: {text[:200]}"
+                )
+
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError("3X-UI returned invalid inbound JSON") from exc
+
+        if not data.get("success"):
+            raise XUIServiceError(
+                f"Could not read 3X-UI inbounds: {data.get('msg', 'unknown error')}"
+            )
+
+        inbounds = data.get("obj") or []
+        if not inbounds:
+            raise XUIServiceError("No inbounds found in 3X-UI")
+
+        if self.inbound_id is not None:
+            inbound = next(
+                (item for item in inbounds if int(item["id"]) == self.inbound_id),
+                None,
+            )
+            if inbound is None:
+                raise XUIServiceError(
+                    f"Inbound ID {self.inbound_id} was not found in 3X-UI"
+                )
+            return inbound
+
+        enabled = [item for item in inbounds if item.get("enable", True)]
+        if len(enabled) == 1:
+            return enabled[0]
+        if enabled:
+            for item in enabled:
+                if item.get("protocol") in {"vless", "vmess", "trojan"}:
+                    return item
+        raise XUIServiceError(
+            "Multiple enabled inbounds found. Set XUI_INBOUND_ID in the environment"
+        )
+
+    async def _add_client(
+        self,
+        session: aiohttp.ClientSession,
+        inbound: dict,
+        client_id: str,
+        email: str,
+        telegram_id: int,
+    ) -> None:
+        protocol = inbound.get("protocol", "").lower()
+        if protocol == "vless":
+            client = {
+                "id": client_id,
+                "email": email,
+                "limitIp": 0,
+                "totalGB": 0,
+                "expiryTime": 0,
+                "enable": True,
+                "flow": "xtls-rprx-vision",
+                "tgId": telegram_id,
+            }
+        elif protocol == "vmess":
+            client = {
+                "id": client_id,
+                "email": email,
+                "limitIp": 0,
+                "totalGB": 0,
+                "expiryTime": 0,
+                "enable": True,
+                "tgId": telegram_id,
+            }
+        elif protocol == "trojan":
+            client = {
+                "password": client_id,
+                "email": email,
+                "limitIp": 0,
+                "totalGB": 0,
+                "expiryTime": 0,
+                "enable": True,
+                "tgId": telegram_id,
+            }
+        else:
+            raise XUIServiceError(
+                f"Unsupported 3X-UI inbound protocol: {protocol or 'unknown'}"
+            )
+
+        settings = inbound.get("settings")
+        try:
+            inbound_settings = json.loads(settings) if isinstance(settings, str) else settings
+        except json.JSONDecodeError as exc:
+            raise XUIServiceError("Invalid settings JSON in 3X-UI inbound") from exc
+
+        inbound_settings = dict(inbound_settings or {})
+        clients = list(inbound_settings.get("clients") or [])
+        clients.append(client)
+        inbound_settings["clients"] = clients
+
+        url = self.panel_url + "panel/api/inbounds/addClient"
+        async with session.post(
+            url,
+            json={"id": int(inbound["id"]), "settings": json.dumps(inbound_settings)},
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not add 3X-UI client, HTTP {response.status}: {text[:200]}"
+                )
+
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError("3X-UI returned invalid addClient JSON") from exc
+
+            if not data.get("success"):
+                raise XUIServiceError(
+                    f"Could not add 3X-UI client: {data.get('msg', 'unknown error')}"
+                )
+
+    def _get_stream_settings(self, inbound: dict) -> dict:
+        stream = inbound.get("streamSettings")
+        if isinstance(stream, str):
+            try:
+                return json.loads(stream)
+            except json.JSONDecodeError:
+                return {}
+        return stream or {}
+
+    def _detect_public_host(self, inbound: dict, stream: dict, security: str) -> str:
+        if stream.get("network") == "ws":
+            ws = stream.get("wsSettings") or {}
+            host = ws.get("host")
+            if host:
+                return str(host).strip()
+
+        if security in {"tls", "reality"}:
+            tls_name = "tlsSettings" if security == "tls" else "realitySettings"
+            tls = stream.get(tls_name) or {}
+            nested = tls.get("settings") or {}
+            server_names = (
+                tls.get("serverName")
+                or tls.get("serverNames")
+                or nested.get("serverName")
+                or nested.get("serverNames")
+                or []
+            )
+            if isinstance(server_names, list) and server_names:
+                return str(server_names[0]).strip()
+            if isinstance(server_names, str) and server_names.strip():
+                return server_names.strip()
+
+        listen = str(inbound.get("listen") or "").strip()
+        if listen and listen not in {"", "0.0.0.0", "::", "[::]"}:
+            return listen
+
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route_socket:
+                route_socket.connect(("8.8.8.8", 80))
+                return route_socket.getsockname()[0]
+        except OSError as exc:
+            raise XUIServiceError(
+                "Could not detect the server address for the VPN configuration"
+            ) from exc
+
+    def _build_uri(
+        self,
+        inbound: dict,
+        client_id: str,
+        email: str,
+        first_name: str | None,
+    ) -> str:
+        protocol = inbound.get("protocol", "").lower()
+        port = int(inbound["port"])
+        stream = self._get_stream_settings(inbound)
+        network = stream.get("network") or "tcp"
+        security = stream.get("security") or "none"
+        public_host = self._detect_public_host(inbound, stream, security)
+        name = f"{email}-{first_name or 'user'}"
+
+        params: dict[str, str] = {
+            "type": network,
+            "security": security,
+        }
+
+        if network == "ws":
+            ws = stream.get("wsSettings") or {}
+            params["path"] = ws.get("path") or "/"
+            params["host"] = ws.get("host") or public_host
+        elif network == "grpc":
+            grpc = stream.get("grpcSettings") or {}
+            params["serviceName"] = grpc.get("serviceName") or ""
+        elif network == "xhttp":
+            xhttp = stream.get("xhttpSettings") or {}
+            params["path"] = xhttp.get("path") or "/"
+
+        if security == "tls":
+            tls = stream.get("tlsSettings") or {}
+            server_names = tls.get("serverName") or tls.get("serverNames") or []
+            if isinstance(server_names, list):
+                params["sni"] = server_names[0] if server_names else public_host
+            else:
+                params["sni"] = server_names
+            params["fp"] = tls.get("settings", {}).get("fingerprint") or ""
+        elif security == "reality":
+            reality = stream.get("realitySettings") or {}
+            settings = reality.get("settings") or {}
+            server_names = reality.get("serverNames") or settings.get("serverNames") or []
+            if isinstance(server_names, list):
+                params["sni"] = server_names[0] if server_names else public_host
+            else:
+                params["sni"] = server_names
+            params["pbk"] = settings.get("publicKey") or reality.get("publicKey") or ""
+            params["sid"] = (
+                settings.get("shortId")
+                or reality.get("shortId")
+                or reality.get("shortIds", [""])[0]
+                or ""
+            )
+            params["fp"] = settings.get("fingerprint") or reality.get("fingerprint") or "chrome"
+
+        query = urlencode({key: value for key, value in params.items() if value != ""})
+
+        if protocol == "vless":
+            return (
+                f"vless://{client_id}@{public_host}:{port}"
+                f"?encryption=none&{query}#"
+                f"{quote(name)}"
+            )
+        if protocol == "trojan":
+            return (
+                f"trojan://{client_id}@{public_host}:{port}"
+                f"?{query}#{quote(name)}"
+            )
+        if protocol == "vmess":
+            inbound_settings = (
+                json.loads(inbound["settings"])
+                if isinstance(inbound.get("settings"), str)
+                else inbound.get("settings") or {}
+            )
+            vmess_security = (
+                (inbound_settings.get("clients") or [{}])[-1].get("security")
+                or "auto"
+            )
+            config = {
+                "v": "2",
+                "ps": name,
+                "add": public_host,
+                "port": str(port),
+                "id": client_id,
+                "aid": "0",
+                "scy": vmess_security,
+                "net": network,
+                "type": "none",
+                "host": params.get("host", ""),
+                "path": params.get("path", ""),
+                "tls": "tls" if security == "tls" else "",
+                "sni": params.get("sni", ""),
+            }
+            encoded = base64.urlsafe_b64encode(
+                json.dumps(config, separators=(",", ":")).encode()
+            ).decode().rstrip("=")
+            return f"vmess://{encoded}"
+
+        raise XUIServiceError(
+            f"Unsupported 3X-UI inbound protocol: {protocol or 'unknown'}"
+        )

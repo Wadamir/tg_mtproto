@@ -2,6 +2,7 @@ services:
   bot:
     build: .
     container_name: telegram-onboarding-bot-dev
+    network_mode: host
     env_file:
       - .env
     volumes:

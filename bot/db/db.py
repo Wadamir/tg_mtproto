@@ -20,6 +20,26 @@ class Database:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vpn_registrations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    xui_inbound_id INTEGER NOT NULL,
+                    xui_client_id TEXT NOT NULL,
+                    qr_payload TEXT NOT NULL,
+                    qr_image_path TEXT NOT NULL,
+                    issued_at TEXT NOT NULL,
+                    FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_vpn_registrations_telegram_id
+                ON vpn_registrations(telegram_id)
+                """
+            )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
@@ -54,6 +74,43 @@ class Database:
             row = connection.execute(
                 "SELECT * FROM users WHERE telegram_id = ?",
                 (telegram_id,),
+            ).fetchone()
+
+        return dict(row)
+
+    def save_vpn_registration(
+        self,
+        telegram_id: int,
+        xui_inbound_id: int,
+        xui_client_id: str,
+        qr_payload: str,
+        qr_image_path: str,
+        issued_at: str,
+    ) -> dict:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO vpn_registrations (
+                    telegram_id,
+                    xui_inbound_id,
+                    xui_client_id,
+                    qr_payload,
+                    qr_image_path,
+                    issued_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    xui_inbound_id,
+                    xui_client_id,
+                    qr_payload,
+                    qr_image_path,
+                    issued_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (cursor.lastrowid,),
             ).fetchone()
 
         return dict(row)

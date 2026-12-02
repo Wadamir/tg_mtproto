@@ -5,6 +5,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
 from bot.repositories.user_repository import UserRepository
+from bot.i18n import text
 
 
 router = Router()
@@ -33,24 +34,15 @@ async def handle_language(
     first_name = escape(user["first_name"]) if user["first_name"] else None
     last_name = escape(user["last_name"]) if user["last_name"] else None
 
-    if language == "ru":
-        text = (
-            "Данные сохранены:\n\n"
-            f"ID: <code>{user['telegram_id']}</code>\n"
-            f"Имя: {first_name or 'Не указано'}\n"
-            f"Фамилия: {last_name or 'Не указано'}\n"
-            f"Дата регистрации: {user['registered_at']}\n"
-            "Язык: Русский"
-        )
-    else:
-        text = (
-            "Data saved:\n\n"
-            f"ID: <code>{user['telegram_id']}</code>\n"
-            f"First name: {first_name or 'Not specified'}\n"
-            f"Last name: {last_name or 'Not specified'}\n"
-            f"Registration date: {user['registered_at']}\n"
-            "Language: English"
-        )
+    confirmation = text(
+        language,
+        "language_saved",
+        telegram_id=user["telegram_id"],
+        first_name=first_name or text(language, "not_specified"),
+        last_name=last_name or text(language, "not_specified"),
+        registered_at=user["registered_at"],
+        language=text(language, "language_name"),
+    )
 
-    await callback.message.edit_text(text)
+    await callback.message.edit_text(confirmation)
     await callback.answer()
