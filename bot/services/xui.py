@@ -4,11 +4,15 @@ import ssl
 import uuid
 import socket
 import re
+import logging
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
 
 import aiohttp
 import qrcode
+
+
+logger = logging.getLogger(__name__)
 
 
 class XUIServiceError(RuntimeError):
@@ -143,6 +147,13 @@ class XUIService:
             for request_kwargs in login_attempts:
                 async with session.post(url, **request_kwargs) as response:
                     text = await response.text()
+                    logger.warning(
+                        "3X-UI login response: url=%s status=%s payload_format=%s body=%s",
+                        url,
+                        response.status,
+                        "json" if "json" in request_kwargs else "form",
+                        text[:500],
+                    )
                     if response.status == 404:
                         not_found = True
                         break
