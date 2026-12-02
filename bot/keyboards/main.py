@@ -41,8 +41,6 @@ def role_keyboard(
     rows = []
     for role in roles:
         label = text(language, f"role_{role}")
-        if role == active_role:
-            label = f"• {label}"
         rows.append([KeyboardButton(text=label)])
     return ReplyKeyboardMarkup(
         keyboard=rows,

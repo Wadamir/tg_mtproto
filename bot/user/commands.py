@@ -16,6 +16,17 @@ from bot.services.xui import XUIService, XUIServiceError
 from bot.config.settings import settings
 from bot.i18n import text
 from bot.utils.telegram_retry import retry_telegram_call
+from bot.admin.access import is_privileged
+from bot.admin.commands import (
+    handle_admin_stats,
+    handle_admin_system,
+    handle_admin_users,
+)
+from bot.moderator.commands import (
+    handle_moderator_stats,
+    handle_moderator_system,
+    handle_moderator_users,
+)
 
 
 router = Router()
@@ -245,6 +256,27 @@ async def handle_text_menu(
                 pass
         await handle_register(message, user_repository)
         return
+
+    active_role = user.get("active_role", "user") if user else "user"
+    if is_privileged(message) and active_role in ("admin", "moderator"):
+        if message.text == text(language, "command_system"):
+            if active_role == "admin":
+                await handle_admin_system(message, user_repository, "admin")
+            else:
+                await handle_moderator_system(message, user_repository)
+            return
+        if message.text == text(language, "command_users"):
+            if active_role == "admin":
+                await handle_admin_users(message, user_repository, "admin")
+            else:
+                await handle_moderator_users(message, user_repository)
+            return
+        if message.text == text(language, "command_stats"):
+            if active_role == "admin":
+                await handle_admin_stats(message, user_repository, "admin")
+            else:
+                await handle_moderator_stats(message, user_repository)
+            return
 
     role_labels = {
         text(language, "role_user"): "user",
