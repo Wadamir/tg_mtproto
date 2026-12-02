@@ -1,9 +1,7 @@
-version: "3.9"
-
 services:
   bot:
     build: .
-    container_name: telegram-bot-mtproto-dev
+    container_name: telegram-onboarding-bot-dev
     env_file:
       - .env
     volumes:

@@ -2,31 +2,24 @@
 SHELL := /bin/bash
 
 # Configuration and path variables
-BOT_CONTAINER_NAME := telegram-bot-mtproto
-PROXY_CONTAINER_NAME := telegram-proxy-mtproto
+BOT_CONTAINER_NAME := telegram-onboarding-bot
 DB_FILE_PATH := storage/db/bot.sqlite3
 
-TLS_DOMAIN ?= www.microsoft.com
-
-.PHONY: help up down restart status logs logs-proxy clean db-reset full-reset update restart-bot restart-proxy secret check
+.PHONY: help up down restart status logs clean db-reset full-reset update restart-bot
 
 # Display available automation commands by default
 help:
 	@echo "Available automation commands:"
-	@echo "  make up         - Build and start bot and MTProto proxy containers in background"
+	@echo "  make up         - Build and start the bot container in background"
 	@echo "  make down       - Stop and remove all running containers and networks"
 	@echo "  make restart    - Completely restart infrastructure with fresh configurations"
 	@echo "  make status     - Show actual status of infrastructure containers"
 	@echo "  make logs       - Follow latest Python bot container runtime output streams"
-	@echo "  make logs-proxy - Follow latest MTProto proxy container runtime output streams"
 	@echo "  make clean      - Safely remove unused build cache and dangling images to save space"
 	@echo "  make db-reset   - Safely clear internal database and force clean rebuild with no-cache flag"
 	@echo "  make full-reset - Pull latest changes via git, reset database, and rebuild entire stack with no-cache"
 	@echo "  make update        - Pull latest changes via git and recreate containers (keeps database)"
 	@echo "  make restart-bot   - Force-recreate only the bot container (re-reads .env)"
-	@echo "  make restart-proxy - Force-recreate only the MTProto proxy container (re-reads .env)"
-	@echo "  make secret        - Generate Fake TLS secret (override domain: make secret TLS_DOMAIN=example.com)"
-	@echo "  make check         - Show configured port/IP and verify the proxy port is listening"
 
 # Build image and launch container infrastructure
 up:
@@ -46,10 +39,6 @@ status:
 # Follow bot container console log output streams live
 logs:
 	docker compose logs -f bot --tail 50
-
-# Follow proxy container console log output streams live
-logs-proxy:
-	docker compose logs -f mtproto --tail 50
 
 # Prune unused docker build cache and dangling images to avoid disk exhaustion
 clean:
@@ -95,16 +84,3 @@ update:
 # Recreate a single container so it re-reads .env
 restart-bot:
 	docker compose up -d --force-recreate bot
-
-restart-proxy:
-	docker compose up -d --force-recreate mtproto
-
-# Generate a Fake TLS secret for MTPROTO_SECRET
-secret:
-	docker run --rm nineseconds/mtg:2 generate-secret --hex $(TLS_DOMAIN)
-
-# Quick diagnostics: configured endpoint and listening port
-check:
-	@grep -E "^(SERVER_PUBLIC_IP|MTPROTO_PORT)=" .env
-	@docker compose ps mtproto
-	@ss -tlnp | grep ":$$(grep -E '^MTPROTO_PORT=' .env | cut -d= -f2)" || echo "Port is not listening"

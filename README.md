@@ -1,26 +1,26 @@
 # Telegram Onboarding Bot
 
-Минимальный Telegram-бот для регистрации пользователя.
+A minimal Telegram bot for user registration.
 
-## Поведение
+## Behavior
 
-- `/start` показывает приветствие и предлагает выбрать язык:
-  - Русский
+- `/start` displays a greeting and offers a language choice:
+  - Russian
   - English
-- После выбора сохраняет в SQLite:
+- After selection, the bot saves the following information in SQLite:
   - Telegram ID
-  - имя
-  - фамилию
-  - дату регистрации
-  - выбранный язык
-- Бот отправляет сохранённые данные сообщением.
+  - First name
+  - Last name
+  - Registration date
+  - Selected language
+- The bot sends the saved data back in a message.
 
-## Запуск
+## Running
 
 ```bash
 cp .env.example .env
-# Укажите BOT_TOKEN и DB_PATH в .env
+# Set BOT_TOKEN and DB_PATH in .env
 docker compose -f docker-compose.dev.yml up --build
 ```
 
-База данных по умолчанию хранится в `storage/db/bot.sqlite3`.
+By default, the database is stored in `storage/db/bot.sqlite3`.
