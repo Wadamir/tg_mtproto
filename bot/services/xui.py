@@ -135,14 +135,60 @@ class XUIService:
                     self.panel_url = f"{candidate}{prefix}/"
                     return
 
+    async def _get_csrf_token(
+        self,
+        session: aiohttp.ClientSession,
+        base_url: str,
+    ) -> str:
+        url = base_url + "csrf-token"
+        logger.info(
+            "3X-UI startup check: requesting CSRF token from %s",
+            url,
+        )
+        async with session.get(url) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"GET /csrf-token failed with HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "GET /csrf-token returned invalid JSON"
+                ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            message = data.get("msg") if isinstance(data, dict) else ""
+            raise XUIServiceError(
+                f"GET /csrf-token was rejected: {message or 'success=false'}"
+            )
+
+        token = data.get("obj")
+        if not isinstance(token, str) or not token.strip():
+            raise XUIServiceError(
+                "GET /csrf-token returned no token"
+            )
+        return token.strip()
+
     async def _login(self, session: aiohttp.ClientSession) -> None:
         for base_url in self._base_url_candidates():
             url = base_url + "login"
+            try:
+                csrf_token = await self._get_csrf_token(session, base_url)
+            except XUIServiceError as exc:
+                raise XUIServiceError(
+                    f"3X-UI CSRF setup failed: {exc}"
+                ) from exc
+
+            logger.info(
+                "3X-UI startup check: CSRF token obtained [success]"
+            )
             request_headers = {
                 "Accept": "application/json, text/plain, */*",
                 "X-Requested-With": "XMLHttpRequest",
-                "Origin": base_url.rstrip("/"),
-                "Referer": base_url,
+                "X-CSRF-Token": csrf_token,
             }
             login_attempts = (
                 {"json": {
@@ -235,11 +281,11 @@ class XUIService:
 
             if forbidden:
                 raise XUIServiceError(
-                    "3X-UI login returned HTTP 403 Forbidden for both JSON and form "
-                    "payloads. This is likely IP/login protection, CSRF/blocking "
-                    "rules, or an account locked after failed attempts. Verify "
-                    "XUI_USERNAME and XUI_PWD, disable 2FA for this dedicated "
-                    "account, and check the 3X-UI login/IP protection logs."
+                    "3X-UI login returned HTTP 403 Forbidden after CSRF setup "
+                    "for both JSON and form payloads. The CSRF session token or "
+                    "panel Host/domain validation is being rejected. Verify that "
+                    "127.0.0.1:8443 is allowed locally and inspect "
+                    "/var/log/x-ui.log or journalctl -u x-ui."
                 )
 
             if panel_message:
