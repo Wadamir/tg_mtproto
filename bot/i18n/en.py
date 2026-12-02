@@ -8,7 +8,7 @@ MESSAGES = {
         "First name: {first_name}\n"
         "Last name: {last_name}\n"
         "Registration date: {registered_at}\n"
-        "Language: {language}"
+        "Language: {selected_language}"
     ),
     "not_specified": "Not specified",
     "language_name": "English",

@@ -41,7 +41,7 @@ async def handle_language(
         first_name=first_name or text(language, "not_specified"),
         last_name=last_name or text(language, "not_specified"),
         registered_at=user["registered_at"],
-        language=text(language, "language_name"),
+        selected_language=text(language, "language_name"),
     )
 
     await callback.message.edit_text(confirmation)

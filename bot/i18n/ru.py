@@ -8,7 +8,7 @@ MESSAGES = {
         "Имя: {first_name}\n"
         "Фамилия: {last_name}\n"
         "Дата регистрации: {registered_at}\n"
-        "Язык: {language}"
+        "Язык: {selected_language}"
     ),
     "not_specified": "Не указано",
     "language_name": "Русский",
