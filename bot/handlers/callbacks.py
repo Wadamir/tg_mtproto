@@ -75,7 +75,7 @@ async def handle_language(
         confirmation += "\n\n" + text(language, "admin_available_commands")
 
     active_role = user.get("active_role", "user")
-    await callback.message.edit_text(
+    await callback.message.answer(
         confirmation,
         reply_markup=(
             privileged_command_keyboard(language)
