@@ -23,16 +23,36 @@ class XUIService:
     def __init__(
         self,
         panel_url: str,
-        username: str,
-        password: str,
+        username: str | None = None,
+        password: str | None = None,
+        host_header: str | None = None,
         inbound_id: int | None = None,
         verify_ssl: bool = False,
+        api_token: str | None = None,
     ):
         self.panel_url = panel_url.rstrip("/") + "/"
         self.username = username
         self.password = password
+        self.host_header = host_header
+        self.api_token = api_token.strip() if api_token else None
         self.inbound_id = inbound_id
         self.verify_ssl = verify_ssl
+        self.csrf_token: str | None = None
+
+    def _request_headers(
+        self,
+        extra: dict[str, str] | None = None,
+    ) -> dict[str, str]:
+        headers = {}
+        if self.host_header:
+            headers["Host"] = self.host_header
+        if self.api_token:
+            headers["Authorization"] = f"Bearer {self.api_token}"
+        if extra:
+            headers.update(extra)
+        if self.csrf_token:
+            headers.setdefault("X-CSRF-Token", self.csrf_token)
+        return headers
 
     async def verify_connection(self) -> None:
         ssl_context = None
@@ -58,7 +78,52 @@ class XUIService:
                 "3X-UI startup check: panel page reachable at %s [success]",
                 self.panel_url,
             )
-            await self._login(session)
+            if self.api_token:
+                await self._verify_api_token(session)
+            else:
+                await self._login(session)
+
+    async def _verify_api_token(
+        self,
+        session: aiohttp.ClientSession,
+    ) -> None:
+        url = self.panel_url + "panel/api/inbounds/list"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status == 401:
+                raise XUIServiceError(
+                    "Could not authenticate to 3X-UI: invalid or expired XUI_API_TOKEN."
+                )
+            if response.status == 403:
+                raise XUIServiceError(
+                    "3X-UI rejected XUI_API_TOKEN. "
+                    "Create an enabled API token with admin scope."
+                )
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"3X-UI API token check failed with HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid JSON during API token verification"
+                ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            message = data.get("msg") if isinstance(data, dict) else ""
+            raise XUIServiceError(
+                f"3X-UI API token was rejected: {message or 'success=false'}"
+            )
+        logger.info(
+            "3X-UI startup check: Bearer API token authenticated [success]"
+        )
 
     async def create_registration(
         self,
@@ -76,7 +141,8 @@ class XUIService:
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(connector=connector) as session:
             await self._discover_base_path(session)
-            await self._login(session)
+            if not self.api_token:
+                await self._login(session)
             inbound = await self._get_inbound(session)
 
             client_id = str(uuid.uuid4())
@@ -99,7 +165,10 @@ class XUIService:
     async def _discover_base_path(self, session: aiohttp.ClientSession) -> None:
         for candidate in self._base_url_candidates():
             try:
-                async with session.get(candidate) as response:
+                async with session.get(
+                    candidate,
+                    headers=self._request_headers(),
+                ) as response:
                     if response.status not in (200, 301, 302, 303, 307, 308):
                         continue
                     html = await response.text()
@@ -145,7 +214,10 @@ class XUIService:
             "3X-UI startup check: requesting CSRF token from %s",
             url,
         )
-        async with session.get(url) as response:
+        async with session.get(
+            url,
+            headers=self._request_headers(),
+        ) as response:
             text = await response.text()
             if response.status != 200:
                 raise XUIServiceError(
@@ -170,7 +242,8 @@ class XUIService:
             raise XUIServiceError(
                 "GET /csrf-token returned no token"
             )
-        return token.strip()
+        self.csrf_token = token.strip()
+        return self.csrf_token
 
     async def _login(self, session: aiohttp.ClientSession) -> None:
         for base_url in self._base_url_candidates():
@@ -185,11 +258,11 @@ class XUIService:
             logger.info(
                 "3X-UI startup check: CSRF token obtained [success]"
             )
-            request_headers = {
+            request_headers = self._request_headers({
                 "Accept": "application/json, text/plain, */*",
                 "X-Requested-With": "XMLHttpRequest",
                 "X-CSRF-Token": csrf_token,
-            }
+            })
             login_attempts = (
                 {"json": {
                     "username": self.username,
@@ -321,7 +394,13 @@ class XUIService:
         last_status = None
         for base_url in self._base_url_candidates():
             url = base_url + "panel/api/inbounds/list"
-            async with session.get(url) as response:
+            async with session.get(
+                url,
+                headers=self._request_headers({
+                    "Accept": "application/json, text/plain, */*",
+                    "X-Requested-With": "XMLHttpRequest",
+                }),
+            ) as response:
                 text = await response.text()
                 last_status = response.status
                 if response.status == 404:
@@ -437,6 +516,11 @@ class XUIService:
             async with session.post(
                 url,
                 json={"id": int(inbound["id"]), "settings": json.dumps(inbound_settings)},
+                headers=self._request_headers({
+                    "Accept": "application/json, text/plain, */*",
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Content-Type": "application/json",
+                }),
             ) as response:
                 text = await response.text()
                 last_status = response.status

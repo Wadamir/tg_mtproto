@@ -12,6 +12,8 @@ logging.basicConfig(level=logging.INFO)
 async def main():
     xui = XUIService(
         panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
         username=settings.xui_username,
         password=settings.xui_pwd,
         inbound_id=settings.xui_inbound_id,

@@ -23,8 +23,7 @@ Set these values in `.env`:
 
 ```ini
 XUI_ACCESS_URL=replace_with_xui_access_url
-XUI_USERNAME=replace_with_xui_username
-XUI_PWD=replace_with_xui_password
+XUI_API_TOKEN=replace_with_xui_api_token
 XUI_INBOUND_ID=replace_with_inbound_id
 XUI_VERIFY_SSL=false
 ```
@@ -41,7 +40,8 @@ The bot reads the scheme and port from this URL, then connects locally through
 `XUI_INBOUND_ID` is optional when exactly one inbound is enabled. Set it to
 the numeric ID shown by 3X-UI if there are several enabled inbounds.
 
-`XUI_USERNAME` and `XUI_PWD` are the credentials of a 3X-UI administrator.
+Generate `XUI_API_TOKEN` in 3X-UI under **Settings → Security → API Token**
+with the `admin` scope, copy it once, and keep it in `.env`.
 
 The VPN server address is detected automatically. It may come from inbound
 WebSocket/Reality/TLS settings or from the server network route; no public IP

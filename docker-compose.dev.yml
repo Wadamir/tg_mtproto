@@ -7,5 +7,5 @@ services:
       - .env
     volumes:
       - .:/app
-    restart: unless-stopped
+    restart: on-failure:3
     command: python -m bot.main

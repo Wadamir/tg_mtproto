@@ -38,6 +38,8 @@ async def handle_register(
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     xui = XUIService(
         panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
         username=settings.xui_username,
         password=settings.xui_pwd,
         inbound_id=settings.xui_inbound_id,

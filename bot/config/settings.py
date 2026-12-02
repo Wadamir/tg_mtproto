@@ -10,8 +10,9 @@ class Settings(BaseSettings):
     app_debug: bool = False
     db_path: str = "storage/db/bot.sqlite3"
     xui_access_url: str
-    xui_username: str
-    xui_pwd: str
+    xui_api_token: str
+    xui_username: str | None = None
+    xui_pwd: str | None = None
     xui_inbound_id: int | None = None
     xui_verify_ssl: bool = False
 
@@ -21,8 +22,7 @@ class Settings(BaseSettings):
         env_names = {
             "bot_token": "BOT_TOKEN",
             "xui_access_url": "XUI_ACCESS_URL",
-            "xui_username": "XUI_USERNAME",
-            "xui_pwd": "XUI_PWD",
+            "xui_api_token": "XUI_API_TOKEN",
         }
         invalid = []
         for field_name, env_name in env_names.items():
@@ -56,6 +56,14 @@ class Settings(BaseSettings):
         scheme = parsed.scheme.lower()
         port = parsed.port or (443 if scheme == "https" else 80)
         return f"{scheme}://127.0.0.1:{port}/{base_path}/"
+
+    @property
+    def xui_panel_host_header(self) -> str:
+        parsed = urlparse(self.xui_access_url)
+        port = parsed.port
+        if port and port not in (80, 443):
+            return f"{parsed.hostname}:{port}"
+        return parsed.hostname or "127.0.0.1"
 
     @field_validator("xui_access_url")
     @classmethod
