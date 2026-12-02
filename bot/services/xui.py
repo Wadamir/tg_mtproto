@@ -43,7 +43,7 @@ class XUIService:
                 await self._discover_base_path(session)
             except aiohttp.ClientError as exc:
                 raise XUIServiceError(
-                    "Could not connect to 3X-UI. Check XUI_PANEL_HOST and XUI_PANEL_PORT."
+                    "Could not connect to 3X-UI. Check XUI_ACCESS_URL."
                 ) from exc
             await self._login(session)
 
@@ -84,38 +84,43 @@ class XUIService:
         }
 
     async def _discover_base_path(self, session: aiohttp.ClientSession) -> None:
-        async with session.get(self.panel_url) as response:
-            if response.status not in (200, 301, 302, 303, 307, 308):
-                return
-            html = await response.text()
-            final_url = str(response.url)
+        for candidate in self._base_url_candidates():
+            try:
+                async with session.get(candidate) as response:
+                    if response.status not in (200, 301, 302, 303, 307, 308):
+                        continue
+                    html = await response.text()
+                    final_url = str(response.url)
+            except aiohttp.ClientError:
+                continue
 
-        final_path = urlparse(final_url).path
-        if final_path and final_path.rstrip("/") != "":
-            base_path = final_path.rstrip("/")
-            if base_path != "/" and "/assets/" not in base_path:
-                self.panel_url = f"{final_url.rstrip('/')}/"
-                return
+            final_path = urlparse(final_url).path
+            if final_path and final_path.rstrip("/") != "":
+                base_path = final_path.rstrip("/")
+                if base_path != "/" and "/assets/" not in base_path:
+                    self.panel_url = f"{final_url.rstrip('/')}/"
+                    return
 
-        match = re.search(
-            r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
-            html,
-        )
-        if match:
-            base_path = match.group(1).strip().strip("/")
-            if base_path:
-                self.panel_url = f"{self.panel_url}{base_path}/"
-                return
+            match = re.search(
+                r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
+                html,
+            )
+            if match:
+                base_path = match.group(1).strip().strip("/")
+                if base_path:
+                    self.panel_url = f"{candidate}{base_path}/"
+                    return
 
-        match = re.search(
-            r'(?:src|href)=["\']([^"\']*/assets/[^"\']+)["\']',
-            html,
-        )
-        if match:
-            asset_path = match.group(1)
-            prefix = asset_path.split("/assets/", 1)[0].strip("/")
-            if prefix:
-                self.panel_url = f"{self.panel_url}{prefix}/"
+            match = re.search(
+                r'(?:src|href)=["\']([^"\']*/assets/[^"\']+)["\']',
+                html,
+            )
+            if match:
+                asset_path = match.group(1)
+                prefix = asset_path.split("/assets/", 1)[0].strip("/")
+                if prefix:
+                    self.panel_url = f"{candidate}{prefix}/"
+                    return
 
     async def _login(self, session: aiohttp.ClientSession) -> None:
         for base_url in self._base_url_candidates():
@@ -141,7 +146,7 @@ class XUIService:
                 except aiohttp.ContentTypeError:
                     raise XUIServiceError(
                         "Could not log in to 3X-UI: the login path is invalid "
-                        "(check XUI_PANEL_HOST, XUI_PANEL_PORT, and the panel web path)."
+                        "(check XUI_ACCESS_URL)."
                     )
 
                 if data and data.get("success") is False:
@@ -156,16 +161,13 @@ class XUIService:
                 return
 
         raise XUIServiceError(
-            "Incorrect 3X-UI path or port: login endpoint was not found "
-            "at XUI_PANEL_HOST and XUI_PANEL_PORT."
+            "Incorrect 3X-UI Access URL: login endpoint was not found "
+            "at XUI_ACCESS_URL."
         )
 
     def _base_url_candidates(self) -> list[str]:
         candidates = [self.panel_url.rstrip("/") + "/"]
         parsed = urlparse(self.panel_url)
-        root = f"{parsed.scheme}://{parsed.netloc}/"
-        if root not in candidates:
-            candidates.append(root)
         return candidates
 
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:

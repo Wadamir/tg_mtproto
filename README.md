@@ -22,24 +22,26 @@ A minimal Telegram bot for user registration.
 Set these values in `.env`:
 
 ```ini
-XUI_PANEL_HOST=replace_with_panel_host
-XUI_PANEL_PORT=replace_with_panel_port
+XUI_ACCESS_URL=replace_with_xui_access_url
 XUI_USERNAME=replace_with_xui_username
 XUI_PWD=replace_with_xui_password
 XUI_INBOUND_ID=replace_with_inbound_id
 XUI_VERIFY_SSL=false
 ```
 
-The bot connects to 3X-UI only through loopback. Docker uses host networking,
-so the container can reach the local panel.
+Paste the complete `Access URL` displayed in 3X-UI, for example:
+
+```ini
+XUI_ACCESS_URL=https://panel.example.com:8443/your-panel-path/
+```
+
+The bot reads the scheme and port from this URL, then connects locally through
+`127.0.0.1`. Docker uses host networking, so the container can reach the panel.
 
 `XUI_INBOUND_ID` is optional when exactly one inbound is enabled. Set it to
 the numeric ID shown by 3X-UI if there are several enabled inbounds.
 
-`XUI_PANEL_PORT` must match the panel installation:
-
-- `XUI_PANEL_PORT` is the TCP port configured for the 3X-UI web interface.
-- `XUI_USERNAME` and `XUI_PWD` are the credentials of a 3X-UI administrator.
+`XUI_USERNAME` and `XUI_PWD` are the credentials of a 3X-UI administrator.
 
 The VPN server address is detected automatically. It may come from inbound
 WebSocket/Reality/TLS settings or from the server network route; no public IP
@@ -55,7 +57,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/MHSanaei/3x-ui/master/install.
 
 During installation, record:
 
-1. The panel port printed in the terminal.
+1. The complete `Access URL` shown in the panel settings.
 2. The admin username and password.
 
 Verify the local listening address and port:

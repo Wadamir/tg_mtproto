@@ -1,5 +1,6 @@
 from pydantic import ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings
+from urllib.parse import urlparse
 
 
 class Settings(BaseSettings):
@@ -8,8 +9,7 @@ class Settings(BaseSettings):
     app_env: str = "production"
     app_debug: bool = False
     db_path: str = "storage/db/bot.sqlite3"
-    xui_panel_host: str
-    xui_panel_port: int
+    xui_access_url: str
     xui_username: str
     xui_pwd: str
     xui_inbound_id: int | None = None
@@ -20,8 +20,7 @@ class Settings(BaseSettings):
     def validate_startup_environment(cls, values):
         env_names = {
             "bot_token": "BOT_TOKEN",
-            "xui_panel_host": "XUI_PANEL_HOST",
-            "xui_panel_port": "XUI_PANEL_PORT",
+            "xui_access_url": "XUI_ACCESS_URL",
             "xui_username": "XUI_USERNAME",
             "xui_pwd": "XUI_PWD",
         }
@@ -52,14 +51,29 @@ class Settings(BaseSettings):
 
     @property
     def xui_panel_url(self) -> str:
-        return f"https://{self.xui_panel_host}:{self.xui_panel_port}/"
+        parsed = urlparse(self.xui_access_url)
+        base_path = parsed.path.strip().strip("/")
+        scheme = parsed.scheme.lower()
+        port = parsed.port or (443 if scheme == "https" else 80)
+        return f"{scheme}://127.0.0.1:{port}/{base_path}/"
 
-    @field_validator("xui_panel_host")
+    @field_validator("xui_access_url")
     @classmethod
-    def validate_local_panel_host(cls, value: str) -> str:
-        if value not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("XUI_PANEL_HOST must point only to the local server")
-        return value
+    def validate_access_url(cls, value: str) -> str:
+        parsed = urlparse(value.strip())
+        if parsed.scheme not in {"http", "https"}:
+            raise ValueError("XUI_ACCESS_URL must start with http:// or https://")
+        if not parsed.hostname:
+            raise ValueError("XUI_ACCESS_URL must contain a panel host")
+        if not parsed.path or parsed.path == "/":
+            raise ValueError("XUI_ACCESS_URL must include the 3X-UI Web Base Path")
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("XUI_ACCESS_URL contains an invalid port") from exc
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError("XUI_ACCESS_URL contains an invalid port")
+        return value.strip()
 
     @field_validator("xui_inbound_id", mode="before")
     @classmethod
@@ -67,17 +81,6 @@ class Settings(BaseSettings):
         if value in ("", None):
             return None
         return value
-
-    @field_validator("xui_panel_port", mode="before")
-    @classmethod
-    def validate_panel_port(cls, value):
-        try:
-            port = int(value)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("XUI_PANEL_PORT must be an integer") from exc
-        if not 1 <= port <= 65535:
-            raise ValueError("XUI_PANEL_PORT must be between 1 and 65535")
-        return port
 
     class Config:
         env_file = ".env"
