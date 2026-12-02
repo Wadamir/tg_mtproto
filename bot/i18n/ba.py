@@ -1,0 +1,96 @@
+LANGUAGE_CODE = "ba"
+LANGUAGE_NAME = "Башҡортса"
+LANGUAGE_FLAG = "🏴‍☠️"
+
+MESSAGES = {
+    "language_flag": LANGUAGE_FLAG,
+    "language_name": LANGUAGE_NAME,
+    "language_prompt": "Сәлам! Телде һайлағыҙ:\n\nHello! Choose your language:\n\nПривет! Выберите язык:",
+    "language_ru": "Русский",
+    "language_en": "English",
+    "language_ba": "Башҡортса",
+    "hello": "👋 Сәлам, {name}! Һайланған тел: {selected_language}.",
+    "welcome_back": "👋 Ҡайтып килгәнегеҙ менән, {name}!",
+    "not_specified": "Күрсәтелмәгән",
+    "choose_language_first": "/start командаһы менән телде һайлағыҙ.",
+    "vpn_register_error": "VPN-ды теркәп булманы. Һуңынан тағы ҡабатлап ҡарағыҙ.",
+    "invalid_command": "Көҙләнгән команда.",
+    "invalid_language": "Көҙләнгән тел.",
+    "available_commands": (
+        "Командалар:\n"
+        "/register — VPN өсөн QR-код алыу\n"
+        "/status — VPN нисек хеҙмәт иткәнен белеү"
+    ),
+    "command_register": "🔑 /register",
+    "command_status": "⏳ /status",
+    "command_help": "📖 Ярҙам",
+    "command_qr": "🔲 QR",
+    "vpn_help": (
+        "Нисек тоташырға:\n"
+        "1. Ҡулай ҡоролма өсөн Stresand ҡушымтаһын күсереп алығыҙ.\n"
+        "2. Ботта QR төймәһенә басып конфигурация һүрәтен асығыҙ йәки төшөрөп алығыҙ.\n"
+        "3. Stresand ҡушымтаһында QR-ды сканлау йәки импорт аша өҫтәгеҙ.\n"
+        "4. Ҡушылған конфигурацияны әүҙемләштереп, тоташыуҙы тикшерегеҙ."
+    ),
+    "admin_available_commands": (
+        "Администратор/модератор командалары:\n"
+        "/system — сервер йөклөгө\n"
+        "/users — теркәлгән ҡулланыусылар\n"
+        "/stats — бот статистикаһы"
+    ),
+    "role_user": "👤 Ҡулланыусы",
+    "role_moderator": "🛡 Модератор",
+    "role_admin": "👑 Администратор",
+    "role_changed": "Режим үҙгәрҙе: {role}",
+    "role_switch_title": "🔄 Режимды үҙгәртеү:",
+    "mode_buttons_title": "Һайланды төймәләр:",
+    "command_system": "🖥 /system",
+    "command_users": "👥 /users",
+    "command_stats": "📊 /stats",
+    "vpn_status_none": "Һеҙ әлегә VPN конфигурацияһын алмайһығыҙ.",
+    "vpn_status_expired": "{issued_at} сығымында бирелгән VPN конфигурацияһы иҫке төшкән.",
+    "vpn_status": (
+        "VPN конфигурацияһы әүҙем.\n"
+        "Вақыты бөтөү: {expires_at}\n"
+        "Ҡалған: {days} көн, {hours} сәғәт"
+    ),
+    "vpn_issued": (
+        "VPN конфигурацияһы бирелде\n\n"
+        "Telegram ID: <code>{telegram_id}</code>\n"
+        "Бирелгәс: {issued_at}\n"
+        "Inbound ID: {inbound_id}\n"
+        "Client ID: <code>{client_id}</code>"
+    ),
+    "admin_access_denied": "Бөҙәре команда өсөн администратор хоҡуғы кәрәк.",
+    "admin_system": (
+        "Сервер торошо:\n"
+        "CPU: {cpu_percent}% ({cpu_count} ядро)\n"
+        "Уртаса йөк: {load1} / {load5} / {load15}\n"
+        "Эшләү ваҡыты: {uptime}\n"
+        "Хәтер: {memory_used} / {memory_total} МБ ({memory_percent}%)\n"
+        "Диск: {disk_used} / {disk_total} ГБ, буш {disk_free} ГБ ({disk_percent}% тулған)"
+    ),
+    "admin_users_empty": "Теркәлгән ҡулланыусылар юҡ.",
+    "admin_users_title": "Теркәлгән ҡулланыусылар: {count}",
+    "admin_vpn_expired": "ваҡыты бөткән",
+    "admin_vpn_remaining": "тағы {days} көн {hours} сәғәт",
+    "admin_user_row": (
+        "ID: <code>{telegram_id}</code>\n"
+        "Исем: {name}\n"
+        "Теркәлгән: {registered_at}\n"
+        "Тел: {language}\n"
+        "VPN бирелгән: {issued_at}\n"
+        "VPN ваҡыты бөтә: {expires_at}\n"
+        "Торошо: {status}"
+    ),
+    "admin_stats": (
+        "Бот статистикаһы:\n"
+        "Теркәлгән ҡулланыусылар: {total_users}\n"
+        "Бөгөн теркәлгәндәр: {registered_today}\n"
+        "Барыһы VPN биреү: {total_registrations}\n"
+        "Әүҙем VPN ҡулланыусылар: {active_users}\n"
+        "Әүҙем VPN биреүҙәре: {active_vpn}\n"
+        "Барлыҡ /start инү: {total_visits}\n"
+        "Бөгөн инеү: {visits_today}"
+    ),
+}

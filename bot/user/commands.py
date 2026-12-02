@@ -15,6 +15,7 @@ from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
 from bot.config.settings import settings
 from bot.i18n import text
+from bot.utils.telegram_retry import retry_telegram_call
 
 
 router = Router()
@@ -62,18 +63,20 @@ async def handle_start(
         ):
             welcome_text += "\n\n" + text(language, "admin_available_commands")
 
-        await message.answer(
-            welcome_text,
-            reply_markup=(
-                privileged_command_keyboard(language)
-                if (
-                    user.get("active_role") in ("admin", "moderator")
-                    and (
-                        settings.bot_admin_id == message.from_user.id
-                        or message.from_user.id in settings.bot_moderator_ids
+        await retry_telegram_call(
+            lambda: message.answer(
+                welcome_text,
+                reply_markup=(
+                    privileged_command_keyboard(language)
+                    if (
+                        user.get("active_role") in ("admin", "moderator")
+                        and (
+                            settings.bot_admin_id == message.from_user.id
+                            or message.from_user.id in settings.bot_moderator_ids
+                        )
                     )
-                )
-                else command_keyboard(language)
+                    else command_keyboard(language)
+                ),
             ),
         )
         if (

@@ -188,7 +188,7 @@ async def handle_language(
         language,
         "hello",
         name=name,
-        language=text(language, "language_name"),
+        selected_language=text(language, "language_name"),
     )
     if (
         settings.bot_admin_id == callback.from_user.id

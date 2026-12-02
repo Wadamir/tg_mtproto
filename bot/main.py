@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import aiohttp
+from aiogram.exceptions import TelegramNetworkError
 
 from bot.config.settings import settings
 from bot.setup import setup_bot
@@ -34,7 +35,15 @@ async def main():
 
     # Start long polling
     logger.info("Starting Telegram polling [success]")
-    await dp.start_polling(bot)
+    while True:
+        try:
+            await dp.start_polling(bot)
+        except TelegramNetworkError as exc:
+            logger.warning(
+                "Telegram polling network error; retrying in 5 seconds: %s",
+                exc,
+            )
+            await asyncio.sleep(5)
 
 
 if __name__ == "__main__":

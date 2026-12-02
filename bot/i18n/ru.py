@@ -8,7 +8,7 @@ MESSAGES = {
     "language_prompt": "Привет! Выберите язык:\n\nHello! Choose your language:",
     "language_ru": "Русский",
     "language_en": "Английский",
-    "hello": "👋 Привет, {name}! Выбранный язык: {language}.",
+    "hello": "👋 Привет, {name}! Выбранный язык: {selected_language}.",
     "welcome_back": "👋 С возвращением, {name}!",
     "not_specified": "Не указано",
     "choose_language_first": "Сначала выберите язык командой /start.",
