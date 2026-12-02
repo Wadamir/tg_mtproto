@@ -127,7 +127,11 @@ class XUIService:
             url = base_url + "login"
             async with session.post(
                 url,
-                data={"username": self.username, "password": self.password},
+                json={
+                    "username": self.username,
+                    "password": self.password,
+                    "twoFactorCode": "",
+                },
             ) as response:
                 text = await response.text()
                 if response.status == 404:
