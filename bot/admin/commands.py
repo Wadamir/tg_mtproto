@@ -16,8 +16,17 @@ from bot.repositories.user_repository import UserRepository
 router = Router()
 
 
-def _admin(message: Message) -> bool:
-    return is_privileged(message)
+def _admin(
+    message: Message,
+    user_repository: UserRepository,
+    required_role: str,
+) -> bool:
+    if not is_privileged(message):
+        return False
+    user = user_repository.get(message.from_user.id)
+    if not user:
+        return False
+    return user.get("active_role") == required_role
 
 
 def _display_name(row: dict) -> str:
@@ -34,8 +43,12 @@ def _display_name(row: dict) -> str:
 
 
 @router.message(Command("system"))
-async def handle_admin_system(message: Message) -> None:
-    if not _admin(message):
+async def handle_admin_system(
+    message: Message,
+    user_repository: UserRepository,
+    required_role: str = "admin",
+) -> None:
+    if not _admin(message, user_repository, required_role):
         await message.answer(text("en", "admin_access_denied"))
         return
 
@@ -68,8 +81,9 @@ async def handle_admin_system(message: Message) -> None:
 async def handle_admin_users(
     message: Message,
     user_repository: UserRepository,
+    required_role: str = "admin",
 ) -> None:
-    if not _admin(message):
+    if not _admin(message, user_repository, required_role):
         await message.answer(text("en", "admin_access_denied"))
         return
 
@@ -126,8 +140,9 @@ async def handle_admin_users(
 async def handle_admin_stats(
     message: Message,
     user_repository: UserRepository,
+    required_role: str = "admin",
 ) -> None:
-    if not _admin(message):
+    if not _admin(message, user_repository, required_role):
         await message.answer(text("en", "admin_access_denied"))
         return
 

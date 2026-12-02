@@ -5,7 +5,12 @@ import aiohttp
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BufferedInputFile, Message
 
-from bot.keyboards.main import language_keyboard
+from bot.keyboards.main import (
+    command_keyboard,
+    language_keyboard,
+    privileged_command_keyboard,
+    role_keyboard,
+)
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
 from bot.config.settings import settings
@@ -50,19 +55,41 @@ async def handle_start(
         else:
             name = str(message.from_user.id)
 
+        welcome_text = text(language, "welcome_back", name=name)
+        if (
+            settings.bot_admin_id == message.from_user.id
+            or message.from_user.id in settings.bot_moderator_ids
+        ):
+            welcome_text += "\n\n" + text(language, "admin_available_commands")
+
         await message.answer(
-            text(language, "welcome_back", name=name)
-            + "\n\n"
-            + text(language, "available_commands")
-            + (
-                "\n\n" + text(language, "admin_available_commands")
+            welcome_text,
+            reply_markup=(
+                privileged_command_keyboard(language)
                 if (
-                    settings.bot_admin_id == message.from_user.id
-                    or message.from_user.id in settings.bot_moderator_ids
+                    user.get("active_role") in ("admin", "moderator")
+                    and (
+                        settings.bot_admin_id == message.from_user.id
+                        or message.from_user.id in settings.bot_moderator_ids
+                    )
                 )
-                else ""
-            )
+                else command_keyboard(language)
+            ),
         )
+        if (
+            settings.bot_admin_id == message.from_user.id
+            or message.from_user.id in settings.bot_moderator_ids
+        ):
+            active_role = user.get("active_role", "user")
+            roles = ["user"]
+            if message.from_user.id in settings.bot_moderator_ids:
+                roles.append("moderator")
+            if settings.bot_admin_id == message.from_user.id:
+                roles.append("admin")
+            await message.answer(
+                text(language, "role_switch_title"),
+                reply_markup=role_keyboard(language, active_role, roles),
+            )
         return
 
     await message.answer(

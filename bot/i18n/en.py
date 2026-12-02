@@ -8,24 +8,28 @@ MESSAGES = {
     "language_prompt": "Hello! Choose your language:\n\nПривет! Выберите язык:",
     "language_ru": "Russian",
     "language_en": "English",
-    "language_saved": (
-        "Data saved:\n\n"
-        "ID: <code>{telegram_id}</code>\n"
-        "First name: {first_name}\n"
-        "Last name: {last_name}\n"
-        "Registration date: {registered_at}\n"
-        "Language: {selected_language}"
-    ),
+    "hello": "👋 Hello, {name}! Selected language: {language}.",
+    "welcome_back": "👋 Welcome back, {name}!",
     "not_specified": "Not specified",
     "choose_language_first": "Choose a language with /start first.",
     "vpn_register_error": "Could not register VPN. Please try again later.",
     "invalid_command": "Invalid command.",
     "invalid_language": "Invalid language.",
-    "welcome_back": "Welcome back, {name}.",
     "available_commands": (
         "Available commands:\n"
         "/register — get a VPN QR code\n"
         "/status — check how much VPN time remains"
+    ),
+    "command_register": "🔑 /register",
+    "command_status": "⏳ /status",
+    "command_help": "📖 Help",
+    "command_qr": "🔲 QR",
+    "vpn_help": (
+        "How to connect:\n"
+        "1. Download the Stresand app for your device.\n"
+        "2. Press QR in this bot and open/capture the configuration image.\n"
+        "3. Add the QR to Stresand using its scan/import function.\n"
+        "4. Activate the added configuration and check the connection."
     ),
     "admin_available_commands": (
         "Administrator/moderator commands:\n"
@@ -33,6 +37,15 @@ MESSAGES = {
         "/users — registered users\n"
         "/stats — bot statistics"
     ),
+    "role_user": "👤 User",
+    "role_moderator": "🛡 Moderator",
+    "role_admin": "👑 Admin",
+    "role_changed": "Mode switched to: {role}",
+    "role_switch_title": "🔄 Switch mode:",
+    "mode_buttons_title": "Available buttons:",
+    "command_system": "🖥 /system",
+    "command_users": "👥 /users",
+    "command_stats": "📊 /stats",
     "vpn_status_none": "You have not issued any VPN configuration yet.",
     "vpn_status_expired": "Your VPN configuration issued at {issued_at} has expired.",
     "vpn_status": (

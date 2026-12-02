@@ -19,7 +19,8 @@ class Database:
                     last_name TEXT,
                     username TEXT,
                     registered_at TEXT NOT NULL,
-                    language TEXT NOT NULL
+                    language TEXT NOT NULL,
+                    active_role TEXT NOT NULL DEFAULT 'user'
                 )
                 """
             )
@@ -29,6 +30,11 @@ class Database:
             }
             if "username" not in user_columns:
                 connection.execute("ALTER TABLE users ADD COLUMN username TEXT")
+            if "active_role" not in user_columns:
+                connection.execute(
+                    "ALTER TABLE users "
+                    "ADD COLUMN active_role TEXT NOT NULL DEFAULT 'user'"
+                )
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS vpn_registrations (

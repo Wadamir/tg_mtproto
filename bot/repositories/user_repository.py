@@ -31,6 +31,13 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def set_active_role(self, telegram_id: int, role: str) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                "UPDATE users SET active_role = ? WHERE telegram_id = ?",
+                (role, telegram_id),
+            )
+
     def save_vpn_registration(
         self,
         telegram_id: int,

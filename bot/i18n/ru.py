@@ -8,24 +8,28 @@ MESSAGES = {
     "language_prompt": "Привет! Выберите язык:\n\nHello! Choose your language:",
     "language_ru": "Русский",
     "language_en": "Английский",
-    "language_saved": (
-        "Данные сохранены:\n\n"
-        "ID: <code>{telegram_id}</code>\n"
-        "Имя: {first_name}\n"
-        "Фамилия: {last_name}\n"
-        "Дата регистрации: {registered_at}\n"
-        "Язык: {selected_language}"
-    ),
+    "hello": "👋 Привет, {name}! Выбранный язык: {language}.",
+    "welcome_back": "👋 С возвращением, {name}!",
     "not_specified": "Не указано",
     "choose_language_first": "Сначала выберите язык командой /start.",
     "vpn_register_error": "Не удалось зарегистрировать VPN. Повторите попытку позже.",
     "invalid_command": "Неверная команда.",
     "invalid_language": "Неверный язык.",
-    "welcome_back": "С возвращением, {name}.",
     "available_commands": (
         "Доступные команды:\n"
         "/register — получить QR-код для подключения VPN\n"
         "/status — узнать, сколько ещё действует VPN"
+    ),
+    "command_register": "🔑 /register",
+    "command_status": "⏳ /status",
+    "command_help": "📖 Помощь",
+    "command_qr": "🔲 QR",
+    "vpn_help": (
+        "Как подключиться:\n"
+        "1. Скачайте приложение Stresand для вашего устройства.\n"
+        "2. Нажмите QR в боте и откройте/сфотографируйте изображение конфигурации.\n"
+        "3. Добавьте QR в Stresand через сканирование или импорт.\n"
+        "4. Активируйте добавленную конфигурацию и проверьте подключение."
     ),
     "admin_available_commands": (
         "Команды администратора/модератора:\n"
@@ -33,6 +37,15 @@ MESSAGES = {
         "/users — зарегистрированные пользователи\n"
         "/stats — статистика бота"
     ),
+    "role_user": "👤 Пользователь",
+    "role_moderator": "🛡 Модератор",
+    "role_admin": "👑 Администратор",
+    "role_changed": "Режим переключен: {role}",
+    "role_switch_title": "🔄 Переключить режим:",
+    "mode_buttons_title": "Доступные кнопки:",
+    "command_system": "🖥 /system",
+    "command_users": "👥 /users",
+    "command_stats": "📊 /stats",
     "vpn_status_none": "Вы ещё не получали конфигурацию VPN.",
     "vpn_status_expired": "Конфигурация VPN, выданная {issued_at}, закончилась.",
     "vpn_status": (
