@@ -6,9 +6,22 @@ from aiogram.exceptions import TelegramNetworkError
 from bot.config.settings import settings
 from bot.setup import setup_bot
 from bot.services.xui import XUIService, XUIServiceError
+from bot.admin.system import collect_system_metrics
 from bot.workers.client_limits import run_client_limit_worker
 
 logging.basicConfig(level=logging.INFO)
+
+
+async def system_metrics_sampler() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(collect_system_metrics)
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "System metrics sample failed: %s",
+                exc,
+            )
+        await asyncio.sleep(60)
 
 
 async def main():
@@ -37,6 +50,10 @@ async def main():
     limit_worker = asyncio.create_task(
         run_client_limit_worker(repository),
         name="3x-ui-client-limit-worker",
+    )
+    metrics_sampler = asyncio.create_task(
+        system_metrics_sampler(),
+        name="system-metrics-sampler",
     )
     logger.info("3X-UI client limit worker started [success]")
 

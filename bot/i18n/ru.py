@@ -74,7 +74,7 @@ MESSAGES = {
     "admin_system": (
         "Состояние сервера:\n"
         "CPU: {cpu_percent}% ({cpu_count} ядр.)\n"
-        "Средняя нагрузка: {load1} / {load5} / {load15}\n"
+        "{load_indicator} Нагрузка: 1 мин — {cpu_1_min}% | 1 час — {cpu_1_hour}% | 24 часа — {cpu_24_hours}%\n"
         "Аптайм: {uptime}\n"
         "Память: {memory_used} / {memory_total} МБ ({memory_percent}%)\n"
         "Диск: {disk_used} / {disk_total} ГБ, свободно {disk_free} ГБ ({disk_percent}% занято)"

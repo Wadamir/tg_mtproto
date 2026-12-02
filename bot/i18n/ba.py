@@ -75,7 +75,7 @@ MESSAGES = {
     "admin_system": (
         "Сервер торошо:\n"
         "CPU: {cpu_percent}% ({cpu_count} ядро)\n"
-        "Уртаса йөк: {load1} / {load5} / {load15}\n"
+        "{load_indicator} Йөк: 1 минут — {cpu_1_min}% | 1 сәғәт — {cpu_1_hour}% | 24 сәғәт — {cpu_24_hours}%\n"
         "Эшләү ваҡыты: {uptime}\n"
         "Хәтер: {memory_used} / {memory_total} МБ ({memory_percent}%)\n"
         "Диск: {disk_used} / {disk_total} ГБ, буш {disk_free} ГБ ({disk_percent}% тулған)"

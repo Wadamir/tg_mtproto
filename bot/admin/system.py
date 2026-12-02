@@ -1,7 +1,34 @@
 import os
 import shutil
 import time
+from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
+
+
+_CPU_SAMPLES: deque[tuple[datetime, float]] = deque(maxlen=1440)
+
+
+def _record_cpu_sample(cpu_percent: float) -> None:
+    now = datetime.now(timezone.utc)
+    cutoff = now.timestamp() - 24 * 60 * 60
+    while _CPU_SAMPLES and _CPU_SAMPLES[0][0].timestamp() < cutoff:
+        _CPU_SAMPLES.popleft()
+    _CPU_SAMPLES.append((now, cpu_percent))
+
+
+def _average_cpu(seconds: int) -> float:
+    if not _CPU_SAMPLES:
+        return 0.0
+    cutoff = datetime.now(timezone.utc).timestamp() - seconds
+    samples = [
+        value
+        for timestamp, value in _CPU_SAMPLES
+        if timestamp.timestamp() >= cutoff
+    ]
+    if not samples:
+        return 0.0
+    return round(sum(samples) / len(samples), 1)
 
 
 def _read_cpu_ticks() -> tuple[int, int]:
@@ -67,10 +94,14 @@ def _uptime() -> str:
 
 def collect_system_metrics() -> dict:
     disk = shutil.disk_usage("/")
+    cpu_percent = _cpu_usage()
+    _record_cpu_sample(cpu_percent)
     return {
-        "cpu_percent": _cpu_usage(),
+        "cpu_percent": cpu_percent,
         "cpu_count": os.cpu_count() or 0,
-        "load_average": os.getloadavg(),
+        "cpu_1_min": round(_average_cpu(60), 1),
+        "cpu_1_hour": round(_average_cpu(60 * 60), 1),
+        "cpu_24_hours": round(_average_cpu(24 * 60 * 60), 1),
         "memory": _memory_usage(),
         "disk": {
             "total_gb": round(disk.total / (1024 ** 3), 2),

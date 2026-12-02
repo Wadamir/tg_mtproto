@@ -74,7 +74,7 @@ MESSAGES = {
     "admin_system": (
         "Server status:\n"
         "CPU: {cpu_percent}% ({cpu_count} cores)\n"
-        "Load average: {load1} / {load5} / {load15}\n"
+        "{load_indicator} CPU load: 1 min — {cpu_1_min}% | 1 hour — {cpu_1_hour}% | 24 hours — {cpu_24_hours}%\n"
         "Uptime: {uptime}\n"
         "Memory: {memory_used} / {memory_total} MB ({memory_percent}%)\n"
         "Disk: {disk_used} / {disk_total} GB, free {disk_free} GB ({disk_percent}% used)"
