@@ -3,6 +3,7 @@ import json
 import ssl
 import uuid
 import socket
+import re
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -44,6 +45,7 @@ class XUIService:
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(connector=connector) as session:
+            await self._discover_base_path(session)
             await self._login(session)
             inbound = await self._get_inbound(session)
 
@@ -63,6 +65,32 @@ class XUIService:
             "qr_payload": payload,
             "qr_image_path": str(qr_path),
         }
+
+    async def _discover_base_path(self, session: aiohttp.ClientSession) -> None:
+        async with session.get(self.panel_url) as response:
+            if response.status not in (200, 301, 302, 303, 307, 308):
+                return
+            html = await response.text()
+
+        match = re.search(
+            r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
+            html,
+        )
+        if match:
+            base_path = match.group(1).strip().strip("/")
+            if base_path:
+                self.panel_url = f"{self.panel_url}{base_path}/"
+                return
+
+        match = re.search(
+            r'(?:src|href)=["\']([^"\']*/assets/[^"\']+)["\']',
+            html,
+        )
+        if match:
+            asset_path = match.group(1)
+            prefix = asset_path.split("/assets/", 1)[0].strip("/")
+            if prefix:
+                self.panel_url = f"{self.panel_url}{prefix}/"
 
     async def _login(self, session: aiohttp.ClientSession) -> None:
         url = self.panel_url + "login"

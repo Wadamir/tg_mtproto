@@ -24,7 +24,6 @@ Set these values in `.env`:
 ```ini
 XUI_PANEL_HOST=replace_with_panel_host
 XUI_PANEL_PORT=replace_with_panel_port
-XUI_WEB_BASE_PATH=replace_with_web_base_path
 XUI_USERNAME=replace_with_xui_username
 XUI_PWD=replace_with_xui_password
 XUI_INBOUND_ID=replace_with_inbound_id
@@ -37,11 +36,9 @@ so the container can reach the local panel.
 `XUI_INBOUND_ID` is optional when exactly one inbound is enabled. Set it to
 the numeric ID shown by 3X-UI if there are several enabled inbounds.
 
-`XUI_PANEL_PORT` and `XUI_WEB_BASE_PATH` must match the panel installation:
+`XUI_PANEL_PORT` must match the panel installation:
 
 - `XUI_PANEL_PORT` is the TCP port configured for the 3X-UI web interface.
-- `XUI_WEB_BASE_PATH` is the value of **Settings → General → Web Base Path**
-  without a leading or trailing slash.
 - `XUI_USERNAME` and `XUI_PWD` are the credentials of a 3X-UI administrator.
 
 The VPN server address is detected automatically. It may come from inbound
@@ -60,7 +57,6 @@ During installation, record:
 
 1. The panel port printed in the terminal.
 2. The admin username and password.
-3. The Web Base Path configured in the panel.
 
 Verify the local listening address and port:
 

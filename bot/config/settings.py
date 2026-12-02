@@ -10,7 +10,6 @@ class Settings(BaseSettings):
     db_path: str = "storage/db/bot.sqlite3"
     xui_panel_host: str
     xui_panel_port: int
-    xui_web_base_path: str
     xui_username: str
     xui_pwd: str
     xui_inbound_id: int | None = None
@@ -23,7 +22,6 @@ class Settings(BaseSettings):
             "bot_token": "BOT_TOKEN",
             "xui_panel_host": "XUI_PANEL_HOST",
             "xui_panel_port": "XUI_PANEL_PORT",
-            "xui_web_base_path": "XUI_WEB_BASE_PATH",
             "xui_username": "XUI_USERNAME",
             "xui_pwd": "XUI_PWD",
         }
@@ -54,9 +52,7 @@ class Settings(BaseSettings):
 
     @property
     def xui_panel_url(self) -> str:
-        base_path = self.xui_web_base_path.strip().strip("/")
-        path = f"/{base_path}/" if base_path else "/"
-        return f"https://{self.xui_panel_host}:{self.xui_panel_port}{path}"
+        return f"https://{self.xui_panel_host}:{self.xui_panel_port}/"
 
     @field_validator("xui_panel_host")
     @classmethod
