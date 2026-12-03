@@ -14,7 +14,7 @@ MESSAGES = {
     "not_specified": "Күрсәтелмәгән",
     "choose_language_first": "/start командаһы менән телде һайлағыҙ.",
     "vpn_register_error": "VPN-ды теркәп булманы. Һуңынан тағы ҡабатлап ҡарағыҙ.",
-    "invalid_command": "Аңланманы, дөрөҫ команданы ебәрегеҙ.",
+    "invalid_command": "Аңланманы. Дөрөҫ команданы ебәрегеҙ йәки /start-ты баҫығыҙ.",
     "invalid_language": "Көҙләнгән тел.",
     "command_help": "📖 Ярҙам",
     "command_vpn": "🔐 VPN",

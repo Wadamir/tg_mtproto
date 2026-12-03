@@ -13,7 +13,7 @@ MESSAGES = {
     "not_specified": "Не указано",
     "choose_language_first": "Сначала выберите язык командой /start.",
     "vpn_register_error": "Не удалось зарегистрировать VPN. Повторите попытку позже.",
-    "invalid_command": "Не понял, отправьте правильную команду.",
+    "invalid_command": "Не понял. Отправьте правильную команду или нажмите /start.",
     "invalid_language": "Неверный язык.",
     "command_help": "📖 Помощь",
     "command_vpn": "🔐 VPN",
