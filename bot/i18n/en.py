@@ -87,7 +87,7 @@ MESSAGES = {
         "Expires at: {expires_at}\n"
         "Remaining: {days} days, {hours} hours"
     ),
-    "vpn_usage_short": "Open a compatible VPN app (Streisand is recommended), import this QR code or configuration, select the new profile, and press Connect.",
+    "vpn_usage_short": "Open a compatible VPN app (Streisand is recommended), import this QR code or configuration, select the new profile, and press Connect.\n\nFor more information about using VPN, read the “Help” section: /help",
     "vpn_issued": (
         "VPN configuration issued\n\n"
         "Issued at: {issued_at}\n"

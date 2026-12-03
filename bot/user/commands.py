@@ -224,6 +224,15 @@ async def handle_register(
     )
 
 
+@router.message(Command("help"))
+async def handle_help(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    user = _ensure_registered(message, user_repository)
+    await message.answer(text(user["language"], "vpn_help"))
+
+
 @router.message(Command("status"))
 async def handle_status(
     message: Message,
