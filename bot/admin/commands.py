@@ -64,16 +64,50 @@ async def handle_admin_system(
     metrics = await asyncio.to_thread(collect_system_metrics)
     memory = metrics["memory"]
     disk = metrics["disk"]
+    if required_role == "moderator":
+        await message.answer(
+            text(
+                language,
+                "admin_system_compact",
+                cpu_percent=metrics["cpu_percent"],
+                uptime=metrics["uptime"],
+                memory_percent=memory["percent"],
+                bot_rss_mb=metrics["bot_rss_mb"],
+                disk_percent=disk["percent"],
+                disk_path=metrics["disk_path"],
+            )
+        )
+        return
+
+    cpu_1_min = metrics["cpu_1_min"]
+    cpu_1_hour = metrics["cpu_1_hour"]
+    cpu_24_hours = metrics["cpu_24_hours"]
+    total_load = max(cpu_1_min, cpu_1_hour, cpu_24_hours)
+    cpu_count = max(metrics["cpu_count"], 1)
+    if total_load < cpu_count * 0.7:
+        load_indicator = "🟢"
+    elif total_load < cpu_count:
+        load_indicator = "🟡"
+    else:
+        load_indicator = "🔴"
     await message.answer(
         text(
             language,
-            "admin_system_compact",
+            "admin_system",
+            load_indicator=load_indicator,
             cpu_percent=metrics["cpu_percent"],
+            cpu_count=metrics["cpu_count"],
+            cpu_1_min=cpu_1_min,
+            cpu_1_hour=cpu_1_hour,
+            cpu_24_hours=cpu_24_hours,
             uptime=metrics["uptime"],
+            memory_used=memory["used_mb"],
+            memory_total=memory["total_mb"],
             memory_percent=memory["percent"],
-            bot_rss_mb=metrics["bot_rss_mb"],
+            disk_used=disk["used_gb"],
+            disk_total=disk["total_gb"],
+            disk_free=disk["free_gb"],
             disk_percent=disk["percent"],
-            disk_path=metrics["disk_path"],
         )
     )
 
