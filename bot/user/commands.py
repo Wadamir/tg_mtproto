@@ -53,6 +53,19 @@ def _registered_language(
     return user["language"] if user and user["language"] else "en"
 
 
+def _report_name(row: dict) -> str:
+    name = " ".join(
+        part
+        for part in (row.get("first_name"), row.get("last_name"))
+        if part
+    )
+    if name:
+        return escape(name)
+    if row.get("username"):
+        return "@" + escape(row["username"])
+    return escape(str(row.get("telegram_id", "")))
+
+
 def _ensure_registered(
     message: Message,
     user_repository: UserRepository,
@@ -381,6 +394,105 @@ async def handle_text_menu(
         return
 
     active_role = user.get("active_role", "user") if user else "user"
+
+    if (
+        message.text == text(language, "stats_users_button")
+        and active_role in ("moderator", "admin")
+    ):
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        stats = user_repository.user_stats(now)
+        await message.answer(
+            text(
+                language,
+                "stats_users",
+                total_users=stats["total_users"],
+                new_users_today=stats["new_users_today"],
+                active_users_today=stats["active_users_today"],
+            )
+        )
+        return
+
+    if (
+        message.text == text(language, "stats_donations_button")
+        and active_role in ("moderator", "admin")
+    ):
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        stats = user_repository.donation_stats(now)
+        all_lines = [
+            text(
+                language,
+                "stats_donor_line",
+                name=_report_name(row),
+                count=row["donation_count"],
+                stars=row["stars"],
+            )
+            for row in stats["all_donors"]
+        ]
+        today_lines = [
+            text(
+                language,
+                "stats_donor_line",
+                name=_report_name(row),
+                count=row["donation_count"],
+                stars=row["stars"],
+            )
+            for row in stats["today_donors"]
+        ]
+        donors_parts = []
+        if all_lines:
+            donors_parts.append(text(language, "stats_donors_all_title"))
+            donors_parts.extend(all_lines)
+        else:
+            donors_parts.append(text(language, "stats_donors_empty"))
+        if today_lines:
+            donors_parts.append("\n" + text(language, "stats_donors_today_title"))
+            donors_parts.extend(today_lines)
+        await message.answer(
+            text(
+                language,
+                "stats_donations",
+                total_count=stats["total_count"],
+                total_stars=stats["total_stars"],
+                today_count=stats["today_count"],
+                today_stars=stats["today_stars"],
+                donors="\n".join(donors_parts),
+            )
+        )
+        return
+
+    if (
+        message.text == text(language, "stats_3xui_button")
+        and active_role in ("moderator", "admin")
+    ):
+        if active_role == "admin":
+            await handle_admin_stats(message, user_repository, "admin")
+        else:
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+            stats = user_repository.expiring_qr_stats(now, 24)
+            expiring_lines = [
+                text(
+                    language,
+                    "stats_expiring_line",
+                    name=_report_name(row),
+                    expires_at=row["expires_at"],
+                )
+                for row in stats["expiring"]
+            ]
+            expiring_text = "\n".join(expiring_lines)
+            if not expiring_text:
+                expiring_text = text(language, "stats_expiring_empty")
+            await message.answer(
+                text(
+                    language,
+                    "stats_3xui_moderator",
+                    total_qr=stats["total_qr"],
+                    qr_today=stats["qr_today"],
+                    expiring_count=len(stats["expiring"]),
+                    expiring=expiring_text,
+                )
+            )
+        return
+
     if (
         message.text == text(language, "moderator_stats_button")
         and active_role in ("moderator", "admin")

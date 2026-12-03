@@ -69,6 +69,9 @@ MESSAGES = {
     "role_changed": "Режим үҙгәрҙе: {role}",
     "role_switch_title": "🔄 Режимды үҙгәртеү:",
     "moderator_stats_button": "📊 Статистика",
+    "stats_users_button": "👥 Ҡулланыусылар",
+    "stats_donations_button": "⭐ Донаттар",
+    "stats_3xui_button": "🌐 3X-UI",
     "mode_buttons_title": "Һайланды төймәләр:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
@@ -146,5 +149,30 @@ MESSAGES = {
         "Барыһы бирелгән QR-кодтар: {total_qr}\n"
         "Әүҙем QR-кодтар: {active_qr}\n"
         "Ваҡыты үткән QR-кодтар: {expired_qr}"
+    ),
+    "stats_users": (
+        "👥 <b>Ҡулланыусылар статистикаһы</b>\n\n"
+        "Барыһы ҡулланыусылар: <b>{total_users}</b>\n"
+        "Бөгөн яңы ҡулланыусылар: <b>{new_users_today}</b>\n"
+        "Бөгөн әүҙем ҡулланыусылар: <b>{active_users_today}</b>"
+    ),
+    "stats_donations": (
+        "⭐ <b>Донат статистикаһы</b>\n\n"
+        "Барыһы: <b>{total_count}</b> донат, <b>{total_stars}</b> Stars\n"
+        "Бөгөн: <b>{today_count}</b> донат, <b>{today_stars}</b> Stars\n\n"
+        "{donors}"
+    ),
+    "stats_donors_empty": "Әлегә донаттар юҡ.",
+    "stats_donor_line": "{name}: {count} донат, {stars} Stars",
+    "stats_donors_all_title": "Барлыҡ донаторҙар:",
+    "stats_donors_today_title": "Бөгөн:",
+    "stats_expiring_empty": "Яраҡлығы киләһе 24 сәғәттә бөтөүсе QR-код юҡ.",
+    "stats_expiring_line": "• {name}: {expires_at} тиклем",
+    "stats_3xui_moderator": (
+        "🌐 <b>3X-UI статистикаһы</b>\n\n"
+        "Барлығы бирелгән QR-кодтар: <b>{total_qr}</b>\n"
+        "Бөгөн бирелгән QR-кодтар: <b>{qr_today}</b>\n"
+        "Яраҡлығы киләһе 24 сәғәттә бөтөү: <b>{expiring_count}</b>\n"
+        "{expiring}"
     ),
 }

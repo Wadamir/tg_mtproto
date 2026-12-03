@@ -65,7 +65,11 @@ def moderator_command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text=text(language, "moderator_stats_button")),
+                KeyboardButton(text=text(language, "stats_users_button")),
+                KeyboardButton(text=text(language, "stats_donations_button")),
+            ],
+            [
+                KeyboardButton(text=text(language, "stats_3xui_button")),
             ],
             [
                 KeyboardButton(text=text(language, "role_user")),
@@ -101,7 +105,11 @@ def admin_command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text=text(language, "moderator_stats_button")),
+                KeyboardButton(text=text(language, "stats_users_button")),
+                KeyboardButton(text=text(language, "stats_donations_button")),
+            ],
+            [
+                KeyboardButton(text=text(language, "stats_3xui_button")),
                 KeyboardButton(text=text(language, "command_system")),
             ],
             [

@@ -68,6 +68,9 @@ MESSAGES = {
     "role_changed": "Режим переключен: {role}",
     "role_switch_title": "🔄 Переключить режим:",
     "moderator_stats_button": "📊 Статистика",
+    "stats_users_button": "👥 Пользователи",
+    "stats_donations_button": "⭐ Донаты",
+    "stats_3xui_button": "🌐 3X-UI",
     "mode_buttons_title": "Доступные кнопки:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
@@ -134,7 +137,9 @@ MESSAGES = {
         "Активных клиентов: {client_active}\n"
         "Истекших клиентов: {client_expired}\n"
         "Клиентов с исчерпанным лимитом: {client_limited}\n"
-        "Трафик клиентов: входящий {client_up} ГБ, исходящий {client_down} ГБ"
+        "Трафик клиентов: входящий {client_up} ГБ, исходящий {client_down} ГБ\n"
+        "Истекают в ближайшие 24 часа: {expiring_count}\n"
+        "{expiring}"
     ),
     "admin_3xui_stats_unavailable": "Статистика 3X-UI временно недоступна.",
     "moderator_stats": (
@@ -145,5 +150,30 @@ MESSAGES = {
         "QR-кодов выдано всего: {total_qr}\n"
         "Активные QR-коды: {active_qr}\n"
         "Истекшие QR-коды: {expired_qr}"
+    ),
+    "stats_users": (
+        "👥 <b>Статистика пользователей</b>\n\n"
+        "Всего пользователей: <b>{total_users}</b>\n"
+        "Новых пользователей сегодня: <b>{new_users_today}</b>\n"
+        "Активных пользователей сегодня: <b>{active_users_today}</b>"
+    ),
+    "stats_donations": (
+        "⭐ <b>Статистика донатов</b>\n\n"
+        "Всего: <b>{total_count}</b> донатов на <b>{total_stars}</b> Stars\n"
+        "Сегодня: <b>{today_count}</b> донатов на <b>{today_stars}</b> Stars\n\n"
+        "{donors}"
+    ),
+    "stats_donors_empty": "Пожертвований пока нет.",
+    "stats_donor_line": "{name}: {count} донат(ов), {stars} Stars",
+    "stats_donors_all_title": "Все донаторы:",
+    "stats_donors_today_title": "Сегодня:",
+    "stats_expiring_empty": "Нет QR-кодов, истекающих в ближайшие 24 часа.",
+    "stats_expiring_line": "• {name}: до {expires_at}",
+    "stats_3xui_moderator": (
+        "🌐 <b>Статистика 3X-UI</b>\n\n"
+        "QR-кодов выдано всего: <b>{total_qr}</b>\n"
+        "QR-кодов выдано сегодня: <b>{qr_today}</b>\n"
+        "Истекают в ближайшие 24 часа: <b>{expiring_count}</b>\n"
+        "{expiring}"
     ),
 }

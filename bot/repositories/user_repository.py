@@ -364,3 +364,133 @@ class UserRepository:
             "active_qr": active_qr,
             "expired_qr": expired_qr,
         }
+
+    def user_stats(self, now: str) -> dict:
+        today_prefix = now[:10]
+        with self.database._connect() as connection:
+            total_users = connection.execute(
+                "SELECT COUNT(*) FROM users"
+            ).fetchone()[0]
+            new_users_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM users
+                WHERE substr(registered_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
+            active_users_today = connection.execute(
+                """
+                SELECT COUNT(DISTINCT telegram_id)
+                FROM user_visits
+                WHERE substr(visited_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
+        return {
+            "total_users": total_users,
+            "new_users_today": new_users_today,
+            "active_users_today": active_users_today,
+        }
+
+    def donation_stats(self, now: str) -> dict:
+        today_prefix = now[:10]
+        with self.database._connect() as connection:
+            totals = connection.execute(
+                """
+                SELECT COUNT(*), COALESCE(SUM(stars), 0)
+                FROM donations
+                """
+            ).fetchone()
+            today = connection.execute(
+                """
+                SELECT COUNT(*), COALESCE(SUM(stars), 0)
+                FROM donations
+                WHERE substr(created_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()
+            all_donors = connection.execute(
+                """
+                SELECT
+                    d.telegram_id,
+                    u.first_name,
+                    u.last_name,
+                    u.username,
+                    COUNT(d.id) AS donation_count,
+                    SUM(d.stars) AS stars
+                FROM donations d
+                LEFT JOIN users u ON u.telegram_id = d.telegram_id
+                GROUP BY d.telegram_id
+                ORDER BY stars DESC, d.telegram_id ASC
+                """
+            ).fetchall()
+            today_donors = connection.execute(
+                """
+                SELECT
+                    d.telegram_id,
+                    u.first_name,
+                    u.last_name,
+                    u.username,
+                    COUNT(d.id) AS donation_count,
+                    SUM(d.stars) AS stars
+                FROM donations d
+                LEFT JOIN users u ON u.telegram_id = d.telegram_id
+                WHERE substr(d.created_at, 1, 10) = ?
+                GROUP BY d.telegram_id
+                ORDER BY stars DESC, d.telegram_id ASC
+                """,
+                (today_prefix,),
+            ).fetchall()
+        return {
+            "total_count": totals[0],
+            "total_stars": totals[1],
+            "today_count": today[0],
+            "today_stars": today[1],
+            "all_donors": [dict(row) for row in all_donors],
+            "today_donors": [dict(row) for row in today_donors],
+        }
+
+    def expiring_qr_stats(self, now: str, hours: int = 24) -> dict:
+        from datetime import datetime, timedelta, timezone
+
+        now_dt = datetime.strptime(now, "%Y-%m-%d %H:%M:%S UTC").replace(
+            tzinfo=timezone.utc
+        )
+        future = (now_dt + timedelta(hours=hours)).strftime(
+            "%Y-%m-%d %H:%M:%S UTC"
+        )
+        with self.database._connect() as connection:
+            total_qr = connection.execute(
+                "SELECT COUNT(*) FROM vpn_registrations"
+            ).fetchone()[0]
+            qr_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE substr(issued_at, 1, 10) = ?
+                """,
+                (now[:10],),
+            ).fetchone()[0]
+            rows = connection.execute(
+                """
+                SELECT
+                    vr.telegram_id,
+                    vr.expires_at,
+                    u.first_name,
+                    u.last_name,
+                    u.username
+                FROM vpn_registrations vr
+                JOIN users u ON u.telegram_id = vr.telegram_id
+                WHERE vr.expires_at != ''
+                  AND vr.expires_at >= ?
+                  AND vr.expires_at <= ?
+                ORDER BY vr.expires_at ASC
+                """,
+                (now, future),
+            ).fetchall()
+        return {
+            "total_qr": total_qr,
+            "qr_today": qr_today,
+            "expiring": [dict(row) for row in rows],
+        }

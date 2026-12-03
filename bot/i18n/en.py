@@ -68,6 +68,9 @@ MESSAGES = {
     "role_changed": "Mode switched to: {role}",
     "role_switch_title": "🔄 Switch mode:",
     "moderator_stats_button": "📊 Statistics",
+    "stats_users_button": "👥 Users",
+    "stats_donations_button": "⭐ Donations",
+    "stats_3xui_button": "🌐 3X-UI",
     "mode_buttons_title": "Available buttons:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
@@ -134,7 +137,9 @@ MESSAGES = {
         "Active clients: {client_active}\n"
         "Expired clients: {client_expired}\n"
         "Clients with exhausted limits: {client_limited}\n"
-        "Client traffic: incoming {client_up} GB, outgoing {client_down} GB"
+        "Client traffic: incoming {client_up} GB, outgoing {client_down} GB\n"
+        "Expiring in the next 24 hours: {expiring_count}\n"
+        "{expiring}"
     ),
     "admin_3xui_stats_unavailable": "3X-UI statistics are temporarily unavailable.",
     "moderator_stats": (
@@ -145,5 +150,30 @@ MESSAGES = {
         "QR codes issued total: {total_qr}\n"
         "Active QR codes: {active_qr}\n"
         "Expired QR codes: {expired_qr}"
+    ),
+    "stats_users": (
+        "👥 <b>Users Statistics</b>\n\n"
+        "Total users: <b>{total_users}</b>\n"
+        "New users today: <b>{new_users_today}</b>\n"
+        "Active users today: <b>{active_users_today}</b>"
+    ),
+    "stats_donations": (
+        "⭐ <b>Donation Statistics</b>\n\n"
+        "Total: <b>{total_count}</b> donations, <b>{total_stars}</b> Stars\n"
+        "Today: <b>{today_count}</b> donations, <b>{today_stars}</b> Stars\n\n"
+        "{donors}"
+    ),
+    "stats_donors_empty": "No donations yet.",
+    "stats_donor_line": "{name}: {count} donation(s), {stars} Stars",
+    "stats_donors_all_title": "All donors:",
+    "stats_donors_today_title": "Today:",
+    "stats_expiring_empty": "No QR codes expire in the next 24 hours.",
+    "stats_expiring_line": "• {name}: until {expires_at}",
+    "stats_3xui_moderator": (
+        "🌐 <b>3X-UI Statistics</b>\n\n"
+        "QR codes issued total: <b>{total_qr}</b>\n"
+        "QR codes issued today: <b>{qr_today}</b>\n"
+        "Expiring in the next 24 hours: <b>{expiring_count}</b>\n"
+        "{expiring}"
     ),
 }

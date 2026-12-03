@@ -236,6 +236,22 @@ async def handle_admin_stats(
             elif client.get("enable", True):
                 active_clients += 1
 
+        expiring = user_repository.expiring_qr_stats(now, 24)
+        expiring_lines = []
+        for row in expiring["expiring"]:
+            name = escape(_display_name(row))
+            expiring_lines.append(
+                text(
+                    language,
+                    "stats_expiring_line",
+                    name=name,
+                    expires_at=row["expires_at"],
+                )
+            )
+        expiring_text = "\n".join(expiring_lines)
+        if not expiring_text:
+            expiring_text = text(language, "stats_expiring_empty")
+
         xui_text = text(
             language,
             "admin_3xui_stats",
@@ -250,6 +266,8 @@ async def handle_admin_stats(
             client_limited=limited_clients,
             client_up=_bytes_to_gb(client_up),
             client_down=_bytes_to_gb(client_down),
+            expiring_count=len(expiring["expiring"]),
+            expiring=expiring_text,
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
         xui_text = text(language, "admin_3xui_stats_unavailable")
