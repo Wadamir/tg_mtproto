@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     xui_username: str | None = None
     xui_pwd: str | None = None
     xui_inbound_id: int | None = None
+    xui_free_inbound_id: int | None = None
     xui_verify_ssl: bool = False
 
     @model_validator(mode="before")
@@ -138,6 +139,13 @@ class Settings(BaseSettings):
     @field_validator("xui_inbound_id", mode="before")
     @classmethod
     def empty_inbound_id(cls, value):
+        if value in ("", None):
+            return None
+        return value
+
+    @field_validator("xui_free_inbound_id", mode="before")
+    @classmethod
+    def empty_free_inbound_id(cls, value):
         if value in ("", None):
             return None
         return value

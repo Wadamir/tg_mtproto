@@ -36,6 +36,7 @@ async def run_client_limit_worker(
         username=settings.xui_username,
         password=settings.xui_pwd,
         inbound_id=settings.xui_inbound_id,
+        free_inbound_id=settings.xui_free_inbound_id,
         verify_ssl=settings.xui_verify_ssl,
     )
 

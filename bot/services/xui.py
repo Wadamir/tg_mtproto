@@ -28,6 +28,7 @@ class XUIService:
         password: str | None = None,
         host_header: str | None = None,
         inbound_id: int | None = None,
+        free_inbound_id: int | None = None,
         verify_ssl: bool = False,
         api_token: str | None = None,
     ):
@@ -37,6 +38,7 @@ class XUIService:
         self.host_header = host_header
         self.api_token = api_token.strip() if api_token else None
         self.inbound_id = inbound_id
+        self.free_inbound_id = free_inbound_id
         self.verify_ssl = verify_ssl
         self.csrf_token: str | None = None
 
@@ -151,7 +153,7 @@ class XUIService:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
-            inbound = await self._get_inbound(session)
+            inbound = await self._get_inbound(session, free_inbound=True)
 
             client_id = str(uuid.uuid4())
             registration_date = registered_at[:10]
@@ -524,7 +526,11 @@ class XUIService:
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
 
-    async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
+    async def _get_inbound(
+        self,
+        session: aiohttp.ClientSession,
+        free_inbound: bool = False,
+    ) -> dict:
         data = None
         last_status = None
         for base_url in self._base_url_candidates():
@@ -565,6 +571,41 @@ class XUIService:
         inbounds = data.get("obj") or []
         if not inbounds:
             raise XUIServiceError("No inbounds found in 3X-UI")
+
+        if free_inbound:
+            inbound = None
+            if self.free_inbound_id is not None:
+                inbound = next(
+                    (
+                        item
+                        for item in inbounds
+                        if int(item["id"]) == self.free_inbound_id
+                    ),
+                    None,
+                )
+            if inbound is None:
+                inbound = next(
+                    (
+                        item
+                        for item in inbounds
+                        if str(
+                            item.get("remark")
+                            or item.get("tag")
+                            or ""
+                        ).strip().lower()
+                        == "tg_free"
+                    ),
+                    None,
+                )
+            if inbound is None:
+                raise XUIServiceError(
+                    "Free inbound tg_free was not found in 3X-UI"
+                )
+            if not inbound.get("enable", True):
+                raise XUIServiceError(
+                    "Free inbound tg_free is disabled in 3X-UI"
+                )
+            return inbound
 
         if self.inbound_id is not None:
             inbound = next(
