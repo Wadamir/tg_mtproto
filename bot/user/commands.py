@@ -389,7 +389,10 @@ async def handle_text_menu(
             or settings.bot_admin_id == message.from_user.id
         )
     ):
-        await handle_moderator_stats(message, user_repository)
+        if active_role == "admin":
+            await handle_admin_stats(message, user_repository, "admin")
+        else:
+            await handle_moderator_stats(message, user_repository)
         return
     if is_privileged(message) and active_role in ("admin", "moderator"):
         if message.text == text(language, "command_system"):
