@@ -71,7 +71,10 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             logger.info(
                 "3X-UI startup check: panel_url=%s verify_ssl=%s",
                 self.panel_url,
@@ -500,7 +503,10 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             url = self.panel_url + "panel/api/clients/list"
             async with session.get(
                 url,
@@ -698,13 +704,30 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
 
             inbound = await self._get_inbound(session)
-            inbound_settings = json.loads(inbound.get("settings", "{}"))
+            raw_settings = inbound.get("settings", "{}")
+            try:
+                inbound_settings = (
+                    json.loads(raw_settings)
+                    if isinstance(raw_settings, str)
+                    else raw_settings or {}
+                )
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "Could not decode 3X-UI inbound settings"
+                ) from exc
+            if not isinstance(inbound_settings, dict):
+                raise XUIServiceError(
+                    "3X-UI returned invalid inbound settings"
+                )
             clients = inbound_settings.get("clients", [])
             client = next(
                 (

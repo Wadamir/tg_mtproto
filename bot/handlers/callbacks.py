@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from html import escape
+import logging
 
 import aiohttp
 from aiogram import F, Router
@@ -24,6 +25,7 @@ from bot.services.xui import XUIService, XUIServiceError
 
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 DONATION_AMOUNTS = {
     "donate_10_stars": 10,
@@ -301,6 +303,7 @@ async def handle_vpn_extension_admin(
     if callback.from_user.id != settings.bot_admin_id:
         await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
         return
+    await callback.answer("Обработка продления…")
     try:
         action, request_id_text = callback.data.split(":", 1)
         hours = int(action.removeprefix("vpn_extend_"))
@@ -320,11 +323,12 @@ async def handle_vpn_extension_admin(
     if registration is None:
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
-    now = datetime.now(timezone.utc)
-    current_expiry = _parse_utc(registration.get("expires_at", ""))
-    base_expiry = current_expiry if current_expiry and current_expiry > now else now
-    new_expiry = base_expiry + timedelta(hours=hours)
-    expires_at = new_expiry.strftime("%Y-%m-%d %H:%M:%S UTC")
+    if registration["telegram_id"] != request["telegram_id"]:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+    if registration["xui_client_id"] != request["xui_client_id"]:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
     xui = XUIService(
         panel_url=settings.xui_panel_url,
         host_header=settings.xui_panel_host_header,
@@ -339,6 +343,28 @@ async def handle_vpn_extension_admin(
         limit_hwid=settings.xui_limit_hwid,
     )
     try:
+        client = await xui.get_client_state(
+            registration["xui_client_id"],
+            request["telegram_id"],
+        )
+        if client is None:
+            user_repository.clear_vpn_registration(registration["id"])
+            await callback.answer(
+                text("ru", "vpn_extension_failed"),
+                show_alert=True,
+            )
+            return
+
+        now = datetime.now(timezone.utc)
+        live_expiry_ms = int(client.get("expiryTime", 0) or 0)
+        live_expiry = (
+            datetime.fromtimestamp(live_expiry_ms / 1000, timezone.utc)
+            if live_expiry_ms > 0
+            else None
+        )
+        base_expiry = live_expiry if live_expiry and live_expiry > now else now
+        new_expiry = base_expiry + timedelta(hours=hours)
+        expires_at = new_expiry.strftime("%Y-%m-%d %H:%M:%S UTC")
         await xui.extend_client(
             inbound_id=registration["xui_inbound_id"],
             client_id=registration["xui_client_id"],
@@ -359,11 +385,23 @@ async def handle_vpn_extension_admin(
             await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
             return
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        logger.exception(
+            "VPN extension failed for request_id=%s admin_id=%s",
+            request_id,
+            callback.from_user.id,
+        )
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
 
     user = user_repository.get(request["telegram_id"])
     language = user["language"] if user else "ru"
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        logger.warning(
+            "Could not remove VPN extension buttons from admin message",
+            exc_info=True,
+        )
     await callback.bot.send_message(
         chat_id=request["telegram_id"],
         text=text(
