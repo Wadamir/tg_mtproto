@@ -162,7 +162,7 @@ async def handle_donate(
         currency="XTR",
         prices=[
             LabeledPrice(
-                label=text(user["language"], callback_key),
+                label=f"⭐ {stars}",
                 amount=stars,
             )
         ],
