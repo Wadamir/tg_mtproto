@@ -132,6 +132,8 @@ MESSAGES = {
     ),
     "admin_users_empty": "No registered users.",
     "admin_users_title": "Registered users: {count}",
+    "admin_extension_requests": "Extension requests",
+    "admin_extension_requests_empty": "There are no pending extension requests.",
     "admin_vpn_expired": "expired",
     "admin_vpn_remaining": "{days}d {hours}h remaining",
     "admin_user_row": (

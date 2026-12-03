@@ -223,6 +223,41 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def save_extension_admin_message(
+        self,
+        request_id: int,
+        chat_id: int,
+        message_id: int,
+    ) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                """
+                UPDATE vpn_extension_requests
+                SET admin_chat_id = ?, admin_message_id = ?
+                WHERE id = ?
+                """,
+                (chat_id, message_id, request_id),
+            )
+
+    def pending_extension_requests(self) -> list[dict]:
+        with self.database._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT er.*,
+                       u.first_name,
+                       u.last_name,
+                       u.username,
+                       vr.expires_at
+                FROM vpn_extension_requests er
+                JOIN users u ON u.telegram_id = er.telegram_id
+                LEFT JOIN vpn_registrations vr
+                    ON vr.id = er.vpn_registration_id
+                WHERE er.status = 'pending'
+                ORDER BY er.requested_at ASC, er.id ASC
+                """,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def get_vpn_registration(self, registration_id: int) -> dict | None:
         with self.database._connect() as connection:
             row = connection.execute(

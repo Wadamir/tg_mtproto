@@ -113,6 +113,9 @@ def admin_command_keyboard(language: str) -> ReplyKeyboardMarkup:
                 KeyboardButton(text=text(language, "command_system")),
             ],
             [
+                KeyboardButton(text=text(language, "admin_extension_requests")),
+            ],
+            [
                 KeyboardButton(text=text(language, "role_user")),
             ],
         ],
@@ -203,6 +206,20 @@ def vpn_recreate_keyboard(language: str) -> InlineKeyboardMarkup:
                     callback_data="vpn_recreate_no",
                 ),
             ]
+        ]
+    )
+
+
+def vpn_extension_requests_keyboard(request_ids: list[int]) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=f"Открыть #{request_id}",
+                    callback_data=f"vpn_open_request:{request_id}",
+                )
+            ]
+            for request_id in request_ids
         ]
     )
 

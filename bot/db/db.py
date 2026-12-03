@@ -144,11 +144,29 @@ class Database:
                     status TEXT NOT NULL DEFAULT 'pending',
                     handled_at TEXT NOT NULL DEFAULT '',
                     handled_by INTEGER,
+                    admin_chat_id INTEGER,
+                    admin_message_id INTEGER,
                     FOREIGN KEY (telegram_id) REFERENCES users(telegram_id),
                     FOREIGN KEY (vpn_registration_id) REFERENCES vpn_registrations(id)
                 )
                 """
             )
+            extension_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(vpn_extension_requests)"
+                ).fetchall()
+            }
+            if "admin_chat_id" not in extension_columns:
+                connection.execute(
+                    "ALTER TABLE vpn_extension_requests "
+                    "ADD COLUMN admin_chat_id INTEGER"
+                )
+            if "admin_message_id" not in extension_columns:
+                connection.execute(
+                    "ALTER TABLE vpn_extension_requests "
+                    "ADD COLUMN admin_message_id INTEGER"
+                )
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS donations (

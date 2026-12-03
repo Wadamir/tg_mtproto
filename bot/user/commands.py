@@ -22,6 +22,7 @@ from bot.keyboards.main import (
     role_keyboard,
     vpn_extension_keyboard,
     vpn_recreate_keyboard,
+    vpn_extension_requests_keyboard,
 )
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
@@ -617,6 +618,62 @@ async def handle_text_menu(
         return
 
     active_role = user.get("active_role", "user") if user else "user"
+
+    if (
+        message.text == text(language, "admin_extension_requests")
+        and active_role == "admin"
+    ):
+        requests = user_repository.pending_extension_requests()
+        if not requests:
+            await message.answer(text(language, "admin_extension_requests_empty"))
+            return
+
+        xui = _vpn_xui_service()
+        lines = ["Нерешённые запросы на продление:"]
+        request_ids = []
+        for request in requests:
+            request_ids.append(request["id"])
+            name = " ".join(
+                part
+                for part in (request.get("first_name"), request.get("last_name"))
+                if part
+            )
+            if not name:
+                name = f"@{request['username']}" if request.get("username") else "—"
+
+            remaining = "не удалось получить"
+            try:
+                client = await xui.get_client_state(
+                    request["xui_client_id"],
+                    request["telegram_id"],
+                )
+                if client is not None:
+                    expiry_ms = int(client.get("expiryTime", 0) or 0)
+                    if expiry_ms > 0:
+                        expires_at = datetime.fromtimestamp(
+                            expiry_ms / 1000,
+                            timezone.utc,
+                        )
+                        delta = expires_at - datetime.now(timezone.utc)
+                        if delta.total_seconds() <= 0:
+                            remaining = "истек"
+                        else:
+                            hours = int(delta.total_seconds() // 3600)
+                            remaining = f"{hours // 24} дн. {hours % 24} ч."
+            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                remaining = "не удалось получить"
+
+            lines.append(
+                f"#{request['id']} | TG: <code>{request['telegram_id']}</code> | "
+                f"{escape(name)} | отправлен: {request['requested_at']} | "
+                f"осталось: {remaining}"
+            )
+
+        await message.answer(
+            "\n".join(lines),
+            reply_markup=vpn_extension_requests_keyboard(request_ids),
+        )
+        return
 
     if (
         message.text == text(language, "stats_users_button")

@@ -133,6 +133,8 @@ MESSAGES = {
     ),
     "admin_users_empty": "Теркәлгән ҡулланыусылар юҡ.",
     "admin_users_title": "Теркәлгән ҡулланыусылар: {count}",
+    "admin_extension_requests": "Оҙайтыу һоратыуҙары",
+    "admin_extension_requests_empty": "Сиҙелмәгән оҙайтыу һоратыуҙары юҡ.",
     "admin_vpn_expired": "ваҡыты бөткән",
     "admin_vpn_remaining": "тағы {days} көн {hours} сәғәт",
     "admin_user_row": (

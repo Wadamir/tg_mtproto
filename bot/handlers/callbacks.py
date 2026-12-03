@@ -293,7 +293,7 @@ async def handle_vpn_extension_request(
         hours=int((remaining.total_seconds() % 86400) // 3600),
     )
     if settings.bot_admin_id is not None:
-        await callback.bot.send_message(
+        admin_message = await callback.bot.send_message(
             chat_id=settings.bot_admin_id,
             text=text(
                 language,
@@ -305,6 +305,11 @@ async def handle_vpn_extension_request(
                 requested_at=requested_at,
             ),
             reply_markup=vpn_extension_admin_keyboard(saved["id"]),
+        )
+        user_repository.save_extension_admin_message(
+            saved["id"],
+            settings.bot_admin_id,
+            admin_message.message_id,
         )
     await callback.answer(text(language, "vpn_extension_requested"), show_alert=True)
 
@@ -433,6 +438,101 @@ async def handle_vpn_extension_admin(
         text("ru", "vpn_extension_extended", hours=hours, expires_at=expires_at),
         show_alert=True,
     )
+
+
+@router.callback_query(F.data.startswith("vpn_open_request:"))
+async def handle_vpn_open_request(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    if callback.from_user.id != settings.bot_admin_id:
+        await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
+        return
+    try:
+        request_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError, IndexError):
+        await callback.answer(text("ru", "invalid_command"), show_alert=True)
+        return
+
+    request = user_repository.get_extension_request(request_id)
+    if request is None or request["status"] != "pending":
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    user = user_repository.get(request["telegram_id"])
+    name = " ".join(
+        part
+        for part in (
+            user.get("first_name") if user else None,
+            user.get("last_name") if user else None,
+        )
+        if part
+    )
+    if not name:
+        name = (
+            f"@{user['username']}"
+            if user and user.get("username")
+            else str(request["telegram_id"])
+        )
+    username = (
+        f"@{escape(user['username'])}"
+        if user and user.get("username")
+        else text("ru", "not_specified")
+    )
+
+    remaining = "не удалось получить"
+    registration = user_repository.get_vpn_registration(request["vpn_registration_id"])
+    if registration:
+        try:
+            xui = XUIService(
+                panel_url=settings.xui_panel_url,
+                host_header=settings.xui_panel_host_header,
+                api_token=settings.xui_api_token,
+                username=settings.xui_username,
+                password=settings.xui_pwd,
+                inbound_id=settings.xui_inbound_id,
+                free_group=settings.xui_free_group,
+                paid_group=settings.xui_paid_group,
+                vip_group=settings.xui_vip_group,
+                verify_ssl=settings.xui_verify_ssl,
+                limit_hwid=settings.xui_limit_hwid,
+            )
+            client = await xui.get_client_state(
+                registration["xui_client_id"],
+                request["telegram_id"],
+            )
+            if client is not None:
+                expiry_ms = int(client.get("expiryTime", 0) or 0)
+                if expiry_ms > 0:
+                    expires_at = datetime.fromtimestamp(
+                        expiry_ms / 1000,
+                        timezone.utc,
+                    )
+                    delta = expires_at - datetime.now(timezone.utc)
+                    if delta.total_seconds() <= 0:
+                        remaining = "истек"
+                    else:
+                        hours = int(delta.total_seconds() // 3600)
+                        remaining = f"{hours // 24} дн. {hours % 24} ч."
+        except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+            remaining = "не удалось получить"
+
+    await callback.message.answer(
+        text(
+            "ru",
+            "vpn_extension_notification",
+            name=escape(name),
+            telegram_id=request["telegram_id"],
+            username=username,
+            remaining=remaining,
+            requested_at=request["requested_at"],
+        ),
+        reply_markup=vpn_extension_admin_keyboard(request_id),
+    )
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("vpn_decline:"))
