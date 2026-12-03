@@ -29,6 +29,8 @@ class XUIService:
         host_header: str | None = None,
         inbound_id: int | None = None,
         free_group: str | None = None,
+        paid_group: str | None = None,
+        vip_group: str | None = None,
         verify_ssl: bool = False,
         api_token: str | None = None,
     ):
@@ -39,6 +41,8 @@ class XUIService:
         self.api_token = api_token.strip() if api_token else None
         self.inbound_id = inbound_id
         self.free_group = free_group.strip() if free_group else None
+        self.paid_group = paid_group.strip() if paid_group else None
+        self.vip_group = vip_group.strip() if vip_group else None
         self.verify_ssl = verify_ssl
         self.csrf_token: str | None = None
 
@@ -85,6 +89,73 @@ class XUIService:
                 await self._verify_api_token(session)
             else:
                 await self._login(session)
+            await self._verify_client_groups(session)
+
+    async def _verify_client_groups(
+        self,
+        session: aiohttp.ClientSession,
+    ) -> None:
+        configured = [
+            ("XUI_FREE_GROUP", self.free_group),
+            ("XUI_PAID_GROUP", self.paid_group),
+            ("XUI_VIP_GROUP", self.vip_group),
+        ]
+        configured = [(name, value) for name, value in configured if value]
+        if not configured:
+            logger.info("3X-UI startup check: client groups not configured")
+            return
+
+        url = self.panel_url + "panel/api/clients/groups"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not verify 3X-UI client groups, HTTP "
+                    f"{response.status}: {text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid client groups JSON"
+                ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            message = data.get("msg") if isinstance(data, dict) else ""
+            raise XUIServiceError(
+                f"Could not verify 3X-UI client groups: "
+                f"{message or 'success=false'}"
+            )
+
+        rows = data.get("obj") or []
+        if not isinstance(rows, list):
+            raise XUIServiceError(
+                "3X-UI returned an invalid client groups response"
+            )
+        existing_names = {
+            str(
+                row.get("name")
+                or row.get("groupName")
+                or ""
+            ).strip().lower()
+            for row in rows
+            if isinstance(row, dict)
+        }
+
+        for variable_name, group_name in configured:
+            if group_name.lower() not in existing_names:
+                raise XUIServiceError(
+                    f"{variable_name}={group_name} does not exist in 3X-UI"
+                )
+            logger.info(
+                "3X-UI startup check: client group %s exists [success]",
+                group_name,
+            )
 
     async def _verify_api_token(
         self,
