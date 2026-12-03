@@ -746,6 +746,21 @@ async def handle_text_menu(
             )
             for row in stats["today_donors"]
         ]
+        recent_lines = []
+        for row in stats["recent_donations"]:
+            name = " ".join(
+                part
+                for part in (row.get("first_name"), row.get("last_name"))
+                if part
+            )
+            if not name and row.get("username"):
+                name = f"@{row['username']}"
+            if not name:
+                name = str(row["telegram_id"])
+            recent_lines.append(
+                f"{escape(name)} (TG: <code>{row['telegram_id']}</code>) — "
+                f"{row['stars']} Stars — {row['created_at']}"
+            )
         donors_parts = []
         if all_lines:
             donors_parts.append(text(language, "stats_donors_all_title"))
@@ -755,6 +770,9 @@ async def handle_text_menu(
         if today_lines:
             donors_parts.append("\n" + text(language, "stats_donors_today_title"))
             donors_parts.extend(today_lines)
+        if recent_lines:
+            donors_parts.append("\nПоследние пожертвования:")
+            donors_parts.extend(recent_lines)
         await message.answer(
             text(
                 language,

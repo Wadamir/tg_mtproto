@@ -726,4 +726,10 @@ async def handle_successful_payment(
     if saved is not None:
         user = user_repository.get(message.from_user.id)
         language = user["language"] if user else "en"
+        logger.info(
+            "Donation saved: tg_id=%s stars=%s charge_id=%s",
+            message.from_user.id,
+            stars,
+            payment.telegram_payment_charge_id,
+        )
         await message.answer(text(language, "donation_saved", stars=stars))

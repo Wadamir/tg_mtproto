@@ -652,6 +652,21 @@ class UserRepository:
                 """,
                 (today_prefix,),
             ).fetchall()
+            recent_donations = connection.execute(
+                """
+                SELECT
+                    d.telegram_id,
+                    d.stars,
+                    d.created_at,
+                    u.first_name,
+                    u.last_name,
+                    u.username
+                FROM donations d
+                LEFT JOIN users u ON u.telegram_id = d.telegram_id
+                ORDER BY d.created_at DESC, d.id DESC
+                LIMIT 20
+                """,
+            ).fetchall()
         return {
             "total_count": totals[0],
             "total_stars": totals[1],
@@ -659,6 +674,7 @@ class UserRepository:
             "today_stars": today[1],
             "all_donors": [dict(row) for row in all_donors],
             "today_donors": [dict(row) for row in today_donors],
+            "recent_donations": [dict(row) for row in recent_donations],
         }
 
     def expiring_qr_stats(self, now: str, hours: int = 24) -> dict:

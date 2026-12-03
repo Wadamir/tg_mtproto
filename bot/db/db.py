@@ -356,7 +356,14 @@ class Database:
                 ),
             )
             if cursor.rowcount == 0:
-                return None
+                row = connection.execute(
+                    """
+                    SELECT * FROM donations
+                    WHERE telegram_payment_charge_id = ?
+                    """,
+                    (telegram_payment_charge_id,),
+                ).fetchone()
+                return dict(row) if row else None
             row = connection.execute(
                 "SELECT * FROM donations WHERE id = ?",
                 (cursor.lastrowid,),
