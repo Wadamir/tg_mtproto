@@ -247,6 +247,34 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def clear_vpn_registration(self, registration_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            connection.execute(
+                """
+                UPDATE vpn_registrations
+                SET xui_client_id = '',
+                    qr_payload = '',
+                    qr_image_path = '',
+                    issued_at = '',
+                    expires_at = '',
+                    deleted_from_xui = 1
+                WHERE id = ?
+                """,
+                (registration_id,),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (registration_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def sync_vpn_registration_expiry(
+        self,
+        registration_id: int,
+        expires_at: str,
+    ) -> dict | None:
+        return self.extend_vpn_registration(registration_id, expires_at)
+
     def handle_extension_request(
         self,
         request_id: int,

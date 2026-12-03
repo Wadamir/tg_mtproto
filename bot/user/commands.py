@@ -456,6 +456,7 @@ async def handle_text_menu(
             expires_at = None
             xui_state_loaded = False
             client_found = False
+            xui_lookup_failed = False
             try:
                 xui = _vpn_xui_service()
                 client = await xui.get_client_state(
@@ -475,11 +476,19 @@ async def handle_text_menu(
                                 expiry_time / 1000,
                                 timezone.utc,
                             )
+                            expires_at_text = expires_at.strftime(
+                                "%Y-%m-%d %H:%M:%S UTC"
+                            )
+                            user_repository.sync_vpn_registration_expiry(
+                                registration["id"],
+                                expires_at_text,
+                            )
                         else:
                             expires_at = datetime.max.replace(tzinfo=timezone.utc)
                 else:
                     expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
             except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                xui_lookup_failed = True
                 logger.exception(
                     "Could not refresh VPN expiry for Telegram user %s",
                     message.from_user.id,
@@ -537,12 +546,52 @@ async def handle_text_menu(
                     )
                     return
             else:
-                await message.answer(
-                    text(
-                        language,
-                        "vpn_qr_expired",
+                if xui_lookup_failed:
+                    await message.answer(text(language, "vpn_register_error"))
+                    return
+                if registration and not client_found:
+                    user_repository.clear_vpn_registration(registration["id"])
+                    await message.answer(
+                        text(language, "vpn_recreate_prompt"),
+                        reply_markup=vpn_recreate_keyboard(language),
                     )
+                    return
+                latest_extension = (
+                    user_repository.latest_extension_request(message.from_user.id)
+                    if client_found
+                    else None
                 )
+                latest_extension_at = None
+                if latest_extension:
+                    try:
+                        latest_extension_at = datetime.strptime(
+                            latest_extension["requested_at"],
+                            "%Y-%m-%d %H:%M:%S UTC",
+                        ).replace(tzinfo=timezone.utc)
+                    except (KeyError, TypeError, ValueError):
+                        pass
+                now = datetime.now(timezone.utc)
+                reply_markup = None
+                caption = text(language, "vpn_qr_expired")
+                if (
+                    client_found
+                    and (
+                        latest_extension_at is None
+                        or latest_extension_at + timedelta(hours=1) <= now
+                    )
+                ):
+                    reply_markup = vpn_extension_keyboard(language)
+                elif (
+                    client_found
+                    and latest_extension_at is not None
+                    and latest_extension_at + timedelta(hours=1) > now
+                ):
+                    caption += "\n\n" + text(
+                        language,
+                        "vpn_extension_sent",
+                        requested_at=latest_extension["requested_at"],
+                    )
+                await message.answer(caption, reply_markup=reply_markup)
                 return
         await handle_register(message, user_repository)
         return

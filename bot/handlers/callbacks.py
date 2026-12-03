@@ -202,13 +202,9 @@ async def handle_vpn_recreate_yes(
     if registration:
         user_repository.mark_registration_deleted(registration["id"])
 
-    try:
-        from bot.user.commands import handle_register
+    from bot.user.commands import handle_register
 
-        await handle_register(callback.message, user_repository)
-    except Exception:
-        await callback.answer(text(language, "vpn_register_error"), show_alert=True)
-        return
+    await handle_register(callback.message, user_repository)
     await callback.answer()
 
 
