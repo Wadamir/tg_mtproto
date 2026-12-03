@@ -38,6 +38,7 @@ XUI_FREE_GROUP=tg_free
 XUI_PAID_GROUP=tg_paid
 XUI_VIP_GROUP=
 XUI_VERIFY_SSL=false
+XUI_LIMIT_HWID=1
 ```
 
 Paste the complete `Access URL` displayed in 3X-UI, for example:

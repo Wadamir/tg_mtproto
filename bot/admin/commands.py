@@ -253,6 +253,7 @@ async def handle_admin_stats(
         paid_group=settings.xui_paid_group,
         vip_group=settings.xui_vip_group,
         verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
     )
     try:
         inbounds = await xui.list_inbounds()

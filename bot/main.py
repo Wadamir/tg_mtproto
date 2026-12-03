@@ -40,6 +40,7 @@ async def main():
         paid_group=settings.xui_paid_group,
         vip_group=settings.xui_vip_group,
         verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
     )
     try:
         await xui.verify_connection()

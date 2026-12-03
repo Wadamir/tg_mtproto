@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     xui_paid_group: str = ""
     xui_vip_group: str = ""
     xui_verify_ssl: bool = False
+    xui_limit_hwid: int | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -151,6 +152,19 @@ class Settings(BaseSettings):
         if value is None:
             return ""
         return str(value).strip()
+
+    @field_validator("xui_limit_hwid", mode="before")
+    @classmethod
+    def validate_limit_hwid(cls, value):
+        if value in ("", None):
+            return None
+        try:
+            limit = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("XUI_LIMIT_HWID must be an integer or be left empty") from exc
+        if limit < 1:
+            raise ValueError("XUI_LIMIT_HWID must be at least 1")
+        return limit
 
     class Config:
         env_file = ".env"
