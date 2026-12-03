@@ -697,6 +697,10 @@ async def handle_successful_payment(
         or int(parts[1]) != message.from_user.id
         or int(parts[2]) not in DONATION_AMOUNTS.values()
     ):
+        logger.warning(
+            "Rejected successful donation payment with invalid payload from tg_id=%s",
+            message.from_user.id,
+        )
         return
 
     stars = int(parts[2])
@@ -713,6 +717,10 @@ async def handle_successful_payment(
             created_at=created_at,
         )
     except ValueError:
+        logger.exception(
+            "Could not save successful donation for tg_id=%s",
+            message.from_user.id,
+        )
         return
 
     if saved is not None:

@@ -392,6 +392,8 @@ async def handle_text_menu(
     user_repository: UserRepository,
     state: FSMContext,
 ) -> None:
+    if message.successful_payment is not None:
+        return
     user = _ensure_registered(message, user_repository)
     language = user["language"] if user else "en"
 
@@ -886,5 +888,7 @@ async def handle_any_first_message(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
+    if message.successful_payment is not None:
+        return
     user = _ensure_registered(message, user_repository)
     await message.answer(text(user["language"], "invalid_command"))

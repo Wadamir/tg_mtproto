@@ -32,8 +32,8 @@ def setup_bot() -> tuple[Bot, Dispatcher]:
 
     dp.include_router(admin_commands_router)
     dp.include_router(moderator_commands_router)
-    dp.include_router(user_commands_router)
     dp.include_router(callbacks_router)
+    dp.include_router(user_commands_router)
     logger.info("Telegram handlers registered [success]")
 
     return bot, dp
