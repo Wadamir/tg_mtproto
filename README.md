@@ -53,9 +53,15 @@ The bot reads the scheme and port from this URL, then connects locally through
 the numeric ID shown by 3X-UI if there are several enabled inbounds.
 
 `XUI_FREE_GROUP` assigns newly issued free VPN clients to the 3X-UI client
-group with this name. If omitted, no free-group assignment is applied.
+group with this name. If omitted or left empty, newly issued free clients are
+created without a client-group assignment.
 `XUI_PAID_GROUP` and `XUI_VIP_GROUP` are reserved for later paid/VIP
 membership rules.
+
+At startup, the bot checks every non-empty client-group variable against the
+3X-UI client groups API. The bot stops with a configuration error if a named
+group does not exist. Leave a variable empty to skip both the check and the
+corresponding future assignment.
 
 Generate `XUI_API_TOKEN` in 3X-UI under **Settings → Security → API Token**
 with the `admin` scope, copy it once, and keep it in `.env`.
