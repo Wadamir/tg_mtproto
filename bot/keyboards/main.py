@@ -184,6 +184,23 @@ def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
     )
 
 
+def vpn_recreate_keyboard(language: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=text(language, "vpn_recreate_yes"),
+                    callback_data="vpn_recreate_yes",
+                ),
+                InlineKeyboardButton(
+                    text=text(language, "vpn_recreate_no"),
+                    callback_data="vpn_recreate_no",
+                ),
+            ]
+        ]
+    )
+
+
 def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[

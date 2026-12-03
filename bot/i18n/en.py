@@ -83,6 +83,10 @@ MESSAGES = {
         "Expires at: {expires_at}\n"
         "Remaining: {days} days, {hours} hours"
     ),
+    "vpn_status_long": (
+        "VPN configuration is active.\n"
+        "Expiry period: more than one year."
+    ),
     "vpn_usage_short": "Open a compatible VPN app (Streisand is recommended), import this QR code or configuration, select the new profile, and press Connect.\n\nFor more information about using VPN, read the “Help” section: /help",
     "vpn_issued": (
         "VPN configuration issued\n\n"
@@ -103,6 +107,10 @@ MESSAGES = {
     "vpn_extension_extended": "QR code extended by {hours} hours. New expiry: {expires_at}",
     "vpn_extension_failed": "Could not extend the QR code. Please try again later.",
     "support_rate_limited": "Messages can be sent no more than once per hour. Try again in {remaining}.",
+    "vpn_recreate_prompt": "Your QR code may have been deleted. Would you like to get a new one?",
+    "vpn_recreate_yes": "Yes",
+    "vpn_recreate_no": "No",
+    "vpn_recreate_declined": "You can always try to get a new QR code again.",
     "admin_access_denied": "Administrator access is required.",
     "admin_system": (
         "Server status:\n"

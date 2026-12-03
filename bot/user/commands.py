@@ -21,6 +21,7 @@ from bot.keyboards.main import (
     privileged_command_keyboard,
     role_keyboard,
     vpn_extension_keyboard,
+    vpn_recreate_keyboard,
 )
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
@@ -454,6 +455,7 @@ async def handle_text_menu(
         if registration and registration["qr_image_path"]:
             expires_at = None
             xui_state_loaded = False
+            client_found = False
             try:
                 xui = _vpn_xui_service()
                 client = await xui.get_client_state(
@@ -462,6 +464,7 @@ async def handle_text_menu(
                 )
                 xui_state_loaded = True
                 if client is not None:
+                    client_found = True
                     if not bool(client.get("enable", True)):
                         expires_at = datetime.now(timezone.utc)
                         expires_at = expires_at - timedelta(seconds=1)
@@ -510,13 +513,16 @@ async def handle_text_menu(
                             reply_markup = vpn_extension_keyboard(language)
                         else:
                             reply_markup = None
-                    caption = text(
-                        language,
-                        "vpn_status",
-                        expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
-                        days=int(remaining_seconds // 86400),
-                        hours=int((remaining_seconds % 86400) // 3600),
-                    )
+                    if remaining_seconds >= 365 * 86400:
+                        caption = text(language, "vpn_status_long")
+                    else:
+                        caption = text(
+                            language,
+                            "vpn_status",
+                            expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
+                            days=int(remaining_seconds // 86400),
+                            hours=int((remaining_seconds % 86400) // 3600),
+                        )
                     if remaining_seconds < 86400 and latest_extension_at is not None:
                         if latest_extension_at + timedelta(hours=1) > now:
                             caption += "\n\n" + text(

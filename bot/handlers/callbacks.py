@@ -18,6 +18,7 @@ from bot.keyboards.main import (
     privileged_command_keyboard,
     role_keyboard,
     vpn_extension_admin_keyboard,
+    vpn_recreate_keyboard,
 )
 from bot.services.xui import XUIService, XUIServiceError
 
@@ -166,6 +167,48 @@ async def handle_donate(
             )
         ],
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "vpn_recreate_no")
+async def handle_vpn_recreate_no(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    user = user_repository.get(callback.from_user.id)
+    language = user["language"] if user else "en"
+    await callback.message.answer(text(language, "vpn_recreate_declined"))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "vpn_recreate_yes")
+async def handle_vpn_recreate_yes(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    user = user_repository.get(callback.from_user.id)
+    language = user["language"] if user else "en"
+    if user is None:
+        await callback.answer(text("en", "choose_language_first"), show_alert=True)
+        return
+
+    registration = user_repository.latest_vpn_registration(callback.from_user.id)
+    if registration:
+        user_repository.mark_registration_deleted(registration["id"])
+
+    try:
+        from bot.user.commands import handle_register
+
+        await handle_register(callback.message, user_repository)
+    except Exception:
+        await callback.answer(text(language, "vpn_register_error"), show_alert=True)
+        return
     await callback.answer()
 
 
