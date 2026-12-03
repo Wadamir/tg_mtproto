@@ -166,7 +166,6 @@ async def handle_start(
     )
 
 
-@router.message(Command("register"))
 async def handle_register(
     message: Message,
     user_repository: UserRepository,
@@ -231,56 +230,6 @@ async def handle_help(
 ) -> None:
     user = _ensure_registered(message, user_repository)
     await message.answer(text(user["language"], "vpn_help"))
-
-
-@router.message(Command("status"))
-async def handle_status(
-    message: Message,
-    user_repository: UserRepository,
-) -> None:
-    user = _ensure_registered(message, user_repository)
-
-    registration = user_repository.latest_vpn_registration(message.from_user.id)
-    if registration is None:
-        await message.answer(text(user["language"], "vpn_status_none"))
-        return
-
-    try:
-        if registration["expires_at"]:
-            expires_at = datetime.strptime(
-                registration["expires_at"],
-                "%Y-%m-%d %H:%M:%S UTC",
-            ).replace(tzinfo=timezone.utc)
-        else:
-            issued_at = datetime.strptime(
-                registration["issued_at"],
-                "%Y-%m-%d %H:%M:%S UTC",
-            ).replace(tzinfo=timezone.utc)
-            expires_at = issued_at + timedelta(days=settings.vpn_duration_days)
-        remaining = expires_at - datetime.now(timezone.utc)
-    except (KeyError, TypeError, ValueError):
-        remaining = timedelta(0)
-
-    if remaining.total_seconds() <= 0:
-        await message.answer(
-            text(
-                user["language"],
-                "vpn_status_expired",
-                issued_at=registration["issued_at"],
-            )
-        )
-        return
-
-    total_hours = int(remaining.total_seconds() // 3600)
-    await message.answer(
-        text(
-            user["language"],
-            "vpn_status",
-            expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
-            days=total_hours // 24,
-            hours=total_hours % 24,
-        )
-    )
 
 
 @router.message(StateFilter(AdminMessageStates.waiting), F.text)

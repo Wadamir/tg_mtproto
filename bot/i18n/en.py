@@ -15,13 +15,6 @@ MESSAGES = {
     "vpn_register_error": "Could not register VPN. Please try again later.",
     "invalid_command": "I didn't understand. Please send a correct command.",
     "invalid_language": "Invalid language.",
-    "available_commands": (
-        "Available commands:\n"
-        "/register — get a VPN QR code\n"
-        "/status — check how much VPN time remains"
-    ),
-    "command_register": "🔑 /register",
-    "command_status": "⏳ /status",
     "command_help": "📖 Help",
     "command_vpn": "🔐 VPN",
     "command_language": "🌐 Language",
@@ -51,7 +44,7 @@ MESSAGES = {
         "1. Install an app (Streisand is recommended):\n"
         "   Apple iPhone/iPad: https://apps.apple.com/us/app/streisand/id6450534064\n"
         "   Android: https://play.google.com/store/apps/details?id=app.streisand.vpn\n\n"
-        "2. In the bot, press <b>VPN</b> or use /register.\n"
+        "2. In the bot, press <b>VPN</b>.\n"
         "   The bot creates a personal configuration and sends its QR code.\n\n"
         "3. Open Streisand and allow camera access.\n"
         "   Choose <b>Scan QR code</b>, <b>Add configuration</b>, or the <b>+</b> button.\n"

@@ -15,13 +15,6 @@ MESSAGES = {
     "vpn_register_error": "Не удалось зарегистрировать VPN. Повторите попытку позже.",
     "invalid_command": "Не понял, отправьте правильную команду.",
     "invalid_language": "Неверный язык.",
-    "available_commands": (
-        "Доступные команды:\n"
-        "/register — получить QR-код для подключения VPN\n"
-        "/status — узнать, сколько ещё действует VPN"
-    ),
-    "command_register": "🔑 /register",
-    "command_status": "⏳ /status",
     "command_help": "📖 Помощь",
     "command_vpn": "🔐 VPN",
     "command_language": "🌐 Язык",
@@ -51,7 +44,7 @@ MESSAGES = {
         "1. Установите приложение (Streisand рекомендуется):\n"
         "   Apple iPhone/iPad: https://apps.apple.com/ru/app/streisand/id6450534064\n"
         "   Android: https://play.google.com/store/apps/details?id=app.streisand.vpn\n\n"
-        "2. В боте нажмите кнопку <b>VPN</b> или отправьте /register.\n"
+        "2. В боте нажмите кнопку <b>VPN</b>.\n"
         "   Бот создаст личную конфигурацию и пришлет QR-код.\n\n"
         "3. Откройте Streisand и разрешите доступ к камере.\n"
         "   Нажмите <b>Сканировать QR-код</b>, <b>Добавить конфигурацию</b> или кнопку <b>+</b>.\n"
