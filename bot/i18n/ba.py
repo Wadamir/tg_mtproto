@@ -159,6 +159,13 @@ MESSAGES = {
         "Бөгөн яңы ҡулланыусылар: <b>{new_users_today}</b>\n"
         "Бөгөн әүҙем ҡулланыусылар: <b>{active_users_today}</b>"
     ),
+    "stats_users_admin": (
+        "👥 Ҡулланыусылар статистикаһы\n"
+        "Барыһы: {total_users} | Бөгөн: {new_users_today}\n"
+        "Бөгөн теркәлгәндәр: {today_users}\n"
+        "QR һорағандар барыһы: {total_qr} | бөгөн: {qr_today}"
+    ),
+    "stats_users_today_empty": "бер кем ҙә",
     "stats_donations": (
         "⭐ <b>Донат статистикаһы</b>\n\n"
         "Барыһы: <b>{total_count}</b> донат, <b>{total_stars}</b> Stars\n"

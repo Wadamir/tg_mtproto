@@ -158,6 +158,13 @@ MESSAGES = {
         "New users today: <b>{new_users_today}</b>\n"
         "Active users today: <b>{active_users_today}</b>"
     ),
+    "stats_users_admin": (
+        "👥 User Statistics\n"
+        "Total: {total_users} | Today: {new_users_today}\n"
+        "Registered today: {today_users}\n"
+        "QR requests total: {total_qr} | today: {qr_today}"
+    ),
+    "stats_users_today_empty": "nobody",
     "stats_donations": (
         "⭐ <b>Donation Statistics</b>\n\n"
         "Total: <b>{total_count}</b> donations, <b>{total_stars}</b> Stars\n"

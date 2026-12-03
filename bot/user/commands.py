@@ -404,15 +404,41 @@ async def handle_text_menu(
     ):
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         stats = user_repository.user_stats(now)
-        await message.answer(
-            text(
-                language,
-                "stats_users",
-                total_users=stats["total_users"],
-                new_users_today=stats["new_users_today"],
-                active_users_today=stats["active_users_today"],
+        if active_role == "admin":
+            names = []
+            for row in stats["today_users"]:
+                name = " ".join(
+                    part
+                    for part in (row.get("first_name"), row.get("last_name"))
+                    if part
+                )
+                if not name and row.get("username"):
+                    name = f"@{row['username']}"
+                if not name:
+                    name = str(row["telegram_id"])
+                names.append(escape(name))
+            today_users = ", ".join(names) if names else text(language, "stats_users_today_empty")
+            await message.answer(
+                text(
+                    language,
+                    "stats_users_admin",
+                    total_users=stats["total_users"],
+                    new_users_today=stats["new_users_today"],
+                    today_users=today_users,
+                    total_qr=stats["total_qr"],
+                    qr_today=stats["qr_today"],
+                )
             )
-        )
+        else:
+            await message.answer(
+                text(
+                    language,
+                    "stats_users",
+                    total_users=stats["total_users"],
+                    new_users_today=stats["new_users_today"],
+                    active_users_today=stats["active_users_today"],
+                )
+            )
         return
 
     if (

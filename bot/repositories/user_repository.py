@@ -380,6 +380,15 @@ class UserRepository:
             total_users = connection.execute(
                 "SELECT COUNT(*) FROM users"
             ).fetchone()[0]
+            today_users = connection.execute(
+                """
+                SELECT telegram_id, first_name, last_name, username
+                FROM users
+                WHERE substr(registered_at, 1, 10) = ?
+                ORDER BY registered_at ASC
+                """,
+                (today_prefix,),
+            ).fetchall()
             new_users_today = connection.execute(
                 """
                 SELECT COUNT(*)
@@ -396,10 +405,24 @@ class UserRepository:
                 """,
                 (today_prefix,),
             ).fetchone()[0]
+            total_qr = connection.execute(
+                "SELECT COUNT(*) FROM vpn_registrations"
+            ).fetchone()[0]
+            qr_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE substr(issued_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
         return {
             "total_users": total_users,
             "new_users_today": new_users_today,
             "active_users_today": active_users_today,
+            "today_users": [dict(row) for row in today_users],
+            "total_qr": total_qr,
+            "qr_today": qr_today,
         }
 
     def donation_stats(self, now: str) -> dict:

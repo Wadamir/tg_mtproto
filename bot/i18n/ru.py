@@ -158,6 +158,13 @@ MESSAGES = {
         "Новых пользователей сегодня: <b>{new_users_today}</b>\n"
         "Активных пользователей сегодня: <b>{active_users_today}</b>"
     ),
+    "stats_users_admin": (
+        "👥 Статистика пользователей\n"
+        "Всего: {total_users} | Сегодня: {new_users_today}\n"
+        "Сегодня зарегистрировались: {today_users}\n"
+        "Запросили QR всего: {total_qr} | сегодня: {qr_today}"
+    ),
+    "stats_users_today_empty": "никого",
     "stats_donations": (
         "⭐ <b>Статистика донатов</b>\n\n"
         "Всего: <b>{total_count}</b> донатов на <b>{total_stars}</b> Stars\n"
