@@ -1,5 +1,6 @@
 import asyncio
 import aiohttp
+import re
 from datetime import datetime, timedelta, timezone
 from html import escape
 
@@ -73,6 +74,21 @@ def _telegram_display(user_repository: UserRepository, telegram_id: int | str | 
     if user.get("username"):
         return f"@{user['username']}"
     return str(telegram_id)
+
+
+def _client_issued_date(client: dict) -> str | None:
+    values = (
+        client.get("email"),
+        client.get("subId"),
+        client.get("sub_id"),
+    )
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        match = re.search(r"(20\d{2}-\d{2}-\d{2})(?:$|[^0-9])", value)
+        if match:
+            return match.group(1)
+    return None
 
 
 @router.message(Command("system"))
@@ -212,17 +228,6 @@ async def handle_admin_stats(
     now_dt = datetime.now(timezone.utc)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
     stats = user_repository.admin_stats(now)
-    base_text = text(
-        language,
-        "admin_stats",
-        total_users=stats["total_users"],
-        registered_today=stats["registered_today"],
-        total_registrations=stats["total_registrations"],
-        active_users=stats["active_users"],
-        active_vpn=stats["active_vpn"],
-        total_visits=stats["total_visits"],
-        visits_today=stats["visits_today"],
-    )
 
     xui = XUIService(
         panel_url=settings.xui_panel_url,
@@ -241,53 +246,66 @@ async def handle_admin_stats(
         clients = await xui.list_client_usage()
         groups = await xui.list_client_groups()
 
+        today_prefix = now[:10]
+        xui_total_clients = len(clients)
+        xui_today_clients = sum(
+            1
+            for client in clients
+            if _client_issued_date(client) == today_prefix
+        )
+        xui_active_clients = 0
+        now_ms = int(now_dt.timestamp() * 1000)
+
         inbound_ids = ", ".join(str(inbound["id"]) for inbound in inbounds)
         if not inbound_ids:
             inbound_ids = "—"
 
         client_lines = []
+        inactive_clients = 0
         for client in clients:
             up = int(client.get("up", 0) or 0)
             down = int(client.get("down", 0) or 0)
             traffic = _bytes_to_mb(up + down)
             expiry_time = int(client.get("expiryTime", 0) or 0)
+            limit_bytes = int(client.get("totalGB", 0) or 0) * 1024 * 1024 * 1024
+            is_enabled = bool(client.get("enable", True))
+            is_not_expired = expiry_time == 0 or expiry_time > now_ms
+            is_not_limited = limit_bytes == 0 or up + down < limit_bytes
+            if is_enabled and is_not_expired and is_not_limited:
+                xui_active_clients += 1
+            if not is_enabled or not is_not_expired or not is_not_limited:
+                inactive_clients += 1
             if expiry_time > 0:
                 expiry_dt = datetime.fromtimestamp(expiry_time / 1000, timezone.utc)
                 remaining = expiry_dt - now_dt
                 if remaining.total_seconds() <= 0:
-                    duration = text(language, "3xui_expired")
-                else:
-                    hours = int(remaining.total_seconds() // 3600)
-                    duration = text(
-                        language,
-                        "3xui_remaining",
-                        days=hours // 24,
-                        hours=hours % 24,
-                    )
+                    continue
+                hours = int(remaining.total_seconds() // 3600)
+                duration = text(
+                    language,
+                    "3xui_remaining",
+                    days=hours // 24,
+                    hours=hours % 24,
+                )
             else:
                 duration = "∞"
-            telegram_name = escape(
-                _telegram_display(
-                    user_repository,
-                    client.get("tgId") or client.get("tg_id"),
+            if not is_enabled or not is_not_limited:
+                continue
+            telegram_id = client.get("tgId") or client.get("tg_id")
+            if telegram_id in (None, "", 0, "0"):
+                telegram_name = escape(text(language, "3xui_not_tg_client"))
+            else:
+                telegram_name = escape(
+                    _telegram_display(user_repository, telegram_id)
                 )
-            )
-            email = escape(str(client.get("email") or "—"))
-            group = escape(
-                str(
-                    client.get("groupName")
-                    or client.get("group_name")
-                    or "—"
-                )
-            )
             enabled = "●" if client.get("enable", True) else "○"
             client_lines.append(
                 f"{enabled} <code>{telegram_name}</code> | "
-                f"{email} | {group} | {traffic} MB | {duration}"
+                f"{traffic} MB | {duration}"
             )
 
         if not client_lines:
-            client_lines.append(text(language, "3xui_clients_empty"))
+            client_lines.append(text(language, "3xui_active_clients_empty"))
         if len(client_lines) > 30:
             shown = client_lines[:30]
             shown.append(
@@ -299,7 +317,7 @@ async def handle_admin_stats(
             )
             client_lines = shown
 
-        group_lines = []
+        group_values = []
         for group in groups:
             name = escape(str(group.get("name") or group.get("groupName") or "—"))
             count = group.get("clientCount")
@@ -313,9 +331,10 @@ async def handle_admin_stats(
                 count = group.get("members")
             if count is None:
                 count = 0
-            group_lines.append(f"• {name}: <b>{count}</b>")
-        if not group_lines:
-            group_lines.append(text(language, "3xui_groups_empty"))
+            group_values.append(f"{name}: {count}")
+        if not group_values:
+            group_values.append(text(language, "3xui_groups_empty"))
+        group_line = " | ".join(group_values)
 
         xui_text = text(
             language,
@@ -323,10 +342,27 @@ async def handle_admin_stats(
             inbound_total=len(inbounds),
             inbound_ids=inbound_ids,
             clients="\n".join(client_lines),
-            groups="\n".join(group_lines),
+            inactive_clients=inactive_clients,
+            groups=group_line,
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        xui_total_clients = 0
+        xui_today_clients = 0
+        xui_active_clients = 0
         xui_text = text(language, "admin_3xui_stats_unavailable")
+
+    base_text = text(
+        language,
+        "admin_stats",
+        total_users=stats["total_users"],
+        registered_today=stats["registered_today"],
+        total_registrations=xui_total_clients,
+        registrations_today=xui_today_clients,
+        active_users=xui_active_clients,
+        active_vpn=xui_active_clients,
+        total_visits=stats["total_visits"],
+        visits_today=stats["visits_today"],
+    )
 
     await message.answer(
         base_text + "\n\n" + xui_text

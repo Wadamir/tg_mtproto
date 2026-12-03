@@ -120,26 +120,26 @@ MESSAGES = {
         "Status: {status}"
     ),
     "admin_stats": (
-        "Bot statistics:\n"
-        "Registered users: {total_users}\n"
-        "Registered today: {registered_today}\n"
-        "VPN registrations: {total_registrations}\n"
-        "Users with active VPN: {active_users}\n"
-        "Active VPN entries: {active_vpn}\n"
-        "Total /start visits: {total_visits}\n"
-        "Visits today: {visits_today}"
+        "📊 Bot Statistics\n"
+        "Users total: {total_users} / today: {registered_today}\n"
+        "VPN issued total: {total_registrations} / today: {registrations_today}\n"
+        "Active VPN: {active_vpn}"
     ),
     "admin_3xui_stats": (
-        "3X-UI statistics:\n"
-        "Inbound: {inbound_total} total, IDs: {inbound_ids}\n\n"
-        "Clients:\n"
-        "{clients}\n\n"
-        "Groups:\n"
+        "🌐 3X-UI Statistics\n"
+        "Inbound: {inbound_total} total, IDs: {inbound_ids}\n"
+        "\n"
+        "👤 3X-UI Clients\n"
+        "{clients}\n"
+        "Inactive clients: {inactive_clients}\n"
+        "\n"
         "{groups}"
     ),
     "3xui_expired": "expired",
+    "3xui_not_tg_client": "Not tg client",
     "3xui_remaining": "{days}d {hours}h remaining",
     "3xui_clients_empty": "No clients.",
+    "3xui_active_clients_empty": "No active clients.",
     "3xui_groups_empty": "No groups.",
     "3xui_clients_truncated": "… showing 30 of {total}",
     "admin_3xui_stats_unavailable": "3X-UI statistics are temporarily unavailable.",

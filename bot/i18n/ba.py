@@ -121,26 +121,26 @@ MESSAGES = {
         "Торошо: {status}"
     ),
     "admin_stats": (
-        "Бот статистикаһы:\n"
-        "Теркәлгән ҡулланыусылар: {total_users}\n"
-        "Бөгөн теркәлгәндәр: {registered_today}\n"
-        "Барыһы VPN биреү: {total_registrations}\n"
-        "Әүҙем VPN ҡулланыусылар: {active_users}\n"
-        "Әүҙем VPN биреүҙәре: {active_vpn}\n"
-        "Барлыҡ /start инү: {total_visits}\n"
-        "Бөгөн инеү: {visits_today}"
+        "📊 Бот статистикаһы\n"
+        "Ҡулланыусылар барыһы: {total_users} / бөгөн: {registered_today}\n"
+        "VPN барыһы бирелгән: {total_registrations} / бөгөн: {registrations_today}\n"
+        "Әүҙем VPN: {active_vpn}"
     ),
     "admin_3xui_stats": (
-        "3X-UI статистикаһы:\n"
-        "Inbound: барлығы {inbound_total}, ID: {inbound_ids}\n\n"
-        "Клиенттар:\n"
-        "{clients}\n\n"
-        "Төркөмдәр:\n"
+        "🌐 3X-UI статистикаһы\n"
+        "Inbound: барлығы {inbound_total}, ID: {inbound_ids}\n"
+        "\n"
+        "👤 3X-UI клиенттары\n"
+        "{clients}\n"
+        "Әүҙем булмаған клиенттар: {inactive_clients}\n"
+        "\n"
         "{groups}"
     ),
     "3xui_expired": "ваҡыты үткән",
+    "3xui_not_tg_client": "Not tg client",
     "3xui_remaining": "тағы {days} көн {hours} сәғәт",
     "3xui_clients_empty": "Клиенттар юҡ.",
+    "3xui_active_clients_empty": "Әүҙем клиенттар юҡ.",
     "3xui_groups_empty": "Төркөмдәр юҡ.",
     "3xui_clients_truncated": "… 30 из {total} күрһәтелгән",
     "admin_3xui_stats_unavailable": "3X-UI статистикаһы ваҡытлыса асылмай.",

@@ -297,6 +297,14 @@ class UserRepository:
                 "SELECT COUNT(*) FROM users WHERE substr(registered_at, 1, 10) = ?",
                 (today_prefix,),
             ).fetchone()[0]
+            registrations_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE substr(issued_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
             visits_today = connection.execute(
                 "SELECT COUNT(*) FROM user_visits WHERE substr(visited_at, 1, 10) = ?",
                 (today_prefix,),
@@ -309,6 +317,7 @@ class UserRepository:
             "active_vpn": active_vpn,
             "active_users": active_from_latest,
             "registered_today": registered_today,
+            "registrations_today": registrations_today,
             "visits_today": visits_today,
         }
 

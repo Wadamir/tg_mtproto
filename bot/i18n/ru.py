@@ -120,26 +120,26 @@ MESSAGES = {
         "Статус: {status}"
     ),
     "admin_stats": (
-        "Статистика бота:\n"
-        "Зарегистрировано пользователей: {total_users}\n"
-        "Регистраций сегодня: {registered_today}\n"
-        "Всего выдано VPN: {total_registrations}\n"
-        "Пользователей с активным VPN: {active_users}\n"
-        "Активных VPN: {active_vpn}\n"
-        "Всего входов /start: {total_visits}\n"
-        "Входов сегодня: {visits_today}"
+        "📊 Статистика бота\n"
+        "Пользователей всего: {total_users} / сегодня: {registered_today}\n"
+        "Выдано VPN всего: {total_registrations} / сегодня: {registrations_today}\n"
+        "Активных VPN: {active_vpn}"
     ),
     "admin_3xui_stats": (
-        "Статистика 3X-UI:\n"
-        "Inbound: всего {inbound_total}, ID: {inbound_ids}\n\n"
-        "Клиенты:\n"
-        "{clients}\n\n"
-        "Группы:\n"
+        "🌐 Статистика 3X-UI\n"
+        "Inbound: всего {inbound_total}, ID: {inbound_ids}\n"
+        "\n"
+        "👤 Клиенты 3x-ui\n"
+        "{clients}\n"
+        "Неактивных клиентов: {inactive_clients}\n"
+        "\n"
         "{groups}"
     ),
     "3xui_expired": "истек",
+    "3xui_not_tg_client": "Not tg client",
     "3xui_remaining": "ещё {days} дн. {hours} ч.",
     "3xui_clients_empty": "Клиентов нет.",
+    "3xui_active_clients_empty": "Активных клиентов нет.",
     "3xui_groups_empty": "Групп нет.",
     "3xui_clients_truncated": "… показано 30 из {total}",
     "admin_3xui_stats_unavailable": "Статистика 3X-UI временно недоступна.",
