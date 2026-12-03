@@ -528,6 +528,25 @@ class XUIService:
             )
         return data.get("obj") or []
 
+    async def get_client_state(
+        self,
+        client_id: str,
+    ) -> dict | None:
+        clients = await self.list_client_usage()
+        for client in clients:
+            if not isinstance(client, dict):
+                continue
+            matches_client_id = str(
+                client.get("id")
+                or client.get("password")
+                or ""
+            ) == client_id
+            matches_email = str(client.get("email") or "") == client_id
+            matches_sub_id = str(client.get("subId") or client.get("sub_id") or "") == client_id
+            if matches_client_id or matches_email or matches_sub_id:
+                return client
+        return None
+
     async def list_client_groups(self) -> list[dict]:
         ssl_context = None
         if not self.verify_ssl:

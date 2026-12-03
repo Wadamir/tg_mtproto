@@ -131,6 +131,22 @@ def _vpn_qr_image(registration: dict) -> BufferedInputFile | None:
         return None
 
 
+def _vpn_xui_service() -> XUIService:
+    return XUIService(
+        panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
+        username=settings.xui_username,
+        password=settings.xui_pwd,
+        inbound_id=settings.xui_inbound_id,
+        free_group=settings.xui_free_group,
+        paid_group=settings.xui_paid_group,
+        vip_group=settings.xui_vip_group,
+        verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
+    )
+
+
 @router.message(CommandStart())
 async def handle_start(
     message: Message,
@@ -436,7 +452,37 @@ async def handle_text_menu(
             language = user["language"]
         registration = user_repository.latest_vpn_registration(message.from_user.id)
         if registration and registration["qr_image_path"]:
-            expires_at = _vpn_registration_expiry(registration)
+            expires_at = None
+            xui_state_loaded = False
+            try:
+                xui = _vpn_xui_service()
+                client = await xui.get_client_state(
+                    registration["xui_client_id"],
+                )
+                xui_state_loaded = True
+                if client is not None:
+                    if not bool(client.get("enable", True)):
+                        expires_at = datetime.now(timezone.utc)
+                        expires_at = expires_at - timedelta(seconds=1)
+                    else:
+                        expiry_time = int(client.get("expiryTime", 0) or 0)
+                        if expiry_time > 0:
+                            expires_at = datetime.fromtimestamp(
+                                expiry_time / 1000,
+                                timezone.utc,
+                            )
+                        else:
+                            expires_at = _vpn_registration_expiry(registration)
+                else:
+                    expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                logger.exception(
+                    "Could not refresh VPN expiry for Telegram user %s",
+                    message.from_user.id,
+                )
+
+            if not xui_state_loaded and expires_at is None:
+                expires_at = _vpn_registration_expiry(registration)
             if expires_at is not None and expires_at > datetime.now(timezone.utc):
                 image = _vpn_qr_image(registration)
                 if image is not None:
