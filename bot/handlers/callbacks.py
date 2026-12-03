@@ -27,7 +27,7 @@ from bot.services.xui import XUIService, XUIServiceError
 router = Router()
 logger = logging.getLogger(__name__)
 
-DONATION_AMOUNTS = {
+DONATION_CALLBACK_AMOUNTS = {
     f"donate_{amount}_stars": amount
     for amount in settings.donation_amounts
 }
@@ -136,7 +136,7 @@ async def handle_language(
     await callback.answer()
 
 
-@router.callback_query(F.data.in_(DONATION_AMOUNTS))
+@router.callback_query(F.data.in_(DONATION_CALLBACK_AMOUNTS))
 async def handle_donate(
     callback: CallbackQuery,
     user_repository: UserRepository,
@@ -150,7 +150,7 @@ async def handle_donate(
         return
 
     callback_key = callback.data
-    stars = DONATION_AMOUNTS.get(callback_key)
+    stars = DONATION_CALLBACK_AMOUNTS.get(callback_key)
     if stars is None:
         await callback.answer(text(user["language"], "invalid_command"))
         return
@@ -675,7 +675,7 @@ async def handle_pre_checkout(
         and parts[1].isdigit()
         and int(parts[1]) == pre_checkout_query.from_user.id
         and parts[2].isdigit()
-        and int(parts[2]) in DONATION_AMOUNTS.values()
+        and int(parts[2]) in DONATION_CALLBACK_AMOUNTS.values()
     )
     await pre_checkout_query.answer(ok=valid)
 
@@ -693,7 +693,7 @@ async def handle_successful_payment(
         or not parts[1].isdigit()
         or not parts[2].isdigit()
         or int(parts[1]) != message.from_user.id
-        or int(parts[2]) not in DONATION_AMOUNTS.values()
+        or int(parts[2]) not in DONATION_CALLBACK_AMOUNTS.values()
     ):
         logger.warning(
             "Rejected successful donation payment with invalid payload from tg_id=%s",

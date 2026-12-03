@@ -11,10 +11,10 @@ class Settings(BaseSettings):
     app_debug: bool = False
     db_path: str = "storage/db/bot.sqlite3"
     vpn_duration_days: int = 7
-    donation_amounts_raw: str = Field(
-        default="10,100,500,1000",
-        alias="DONATION_AMOUNTS",
-    )
+    donation_1: int = Field(default=10, alias="DONATION_1")
+    donation_2: int = Field(default=100, alias="DONATION_2")
+    donation_3: int = Field(default=500, alias="DONATION_3")
+    donation_4: int = Field(default=1000, alias="DONATION_4")
     xui_access_url: str
     xui_api_token: str
     xui_username: str | None = None
@@ -109,42 +109,36 @@ class Settings(BaseSettings):
             raise ValueError("VPN_DURATION_DAYS must be at least 1")
         return days
 
-    @field_validator("donation_amounts_raw", mode="before")
+    @field_validator(
+        "donation_1",
+        "donation_2",
+        "donation_3",
+        "donation_4",
+        mode="before",
+    )
     @classmethod
-    def validate_donation_amounts(cls, value):
-        if value in ("", None):
-            return "10,100,500,1000"
-        normalized = str(value).replace(";", ",").replace(" ", ",")
-        parts = [part.strip() for part in normalized.split(",") if part.strip()]
-        if not 1 <= len(parts) <= 4:
+    def validate_donation_amount(cls, value):
+        try:
+            amount = int(value)
+        except (TypeError, ValueError) as exc:
             raise ValueError(
-                "DONATION_AMOUNTS must contain 1 to 4 comma-separated integers"
+                "Donation amount variables must contain positive integers"
+            ) from exc
+        if amount < 1:
+            raise ValueError(
+                "Donation amount variables must contain positive integers"
             )
-        values = []
-        seen = set()
-        for part in parts:
-            try:
-                amount = int(part)
-            except (TypeError, ValueError) as exc:
-                raise ValueError(
-                    "DONATION_AMOUNTS must contain positive integers"
-                ) from exc
-            if amount < 1:
-                raise ValueError(
-                    "DONATION_AMOUNTS must contain positive integers"
-                )
-            if amount not in seen:
-                seen.add(amount)
-                values.append(amount)
-        return ",".join(str(amount) for amount in values)
+        return amount
 
     @property
     def donation_amounts(self) -> tuple[int, ...]:
-        return tuple(
-            int(part)
-            for part in self.donation_amounts_raw.split(",")
-            if part
+        values = (
+            self.donation_1,
+            self.donation_2,
+            self.donation_3,
+            self.donation_4,
         )
+        return tuple(dict.fromkeys(values))
 
     @property
     def xui_panel_url(self) -> str:
