@@ -90,6 +90,19 @@ MESSAGES = {
         "Valid for: {duration_days} days\n"
         "Expires at: {expires_at}"
     ),
+    "vpn_request_extension": "Request extension",
+    "vpn_extension_sent": "Extension request was sent: {requested_at}",
+    "vpn_extension_requested": "Extension request sent.",
+    "vpn_extension_notification": (
+        "QR code extension request\n"
+        "User: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "QR code remaining: {remaining}\n"
+        "Request sent: {requested_at}"
+    ),
+    "vpn_extension_extended": "QR code extended by {hours} hours. New expiry: {expires_at}",
+    "vpn_extension_failed": "Could not extend the QR code. Please try again later.",
+    "support_rate_limited": "Messages can be sent no more than once per hour. Try again in {remaining}.",
     "admin_access_denied": "Administrator access is required.",
     "admin_system": (
         "Server status:\n"

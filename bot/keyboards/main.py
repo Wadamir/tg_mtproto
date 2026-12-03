@@ -154,6 +154,36 @@ def donate_keyboard(language: str) -> InlineKeyboardMarkup:
     )
 
 
+def vpn_extension_keyboard(language: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=text(language, "vpn_request_extension"),
+                    callback_data="vpn_request_extension",
+                )
+            ]
+        ]
+    )
+
+
+def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Добавить 24 часа",
+                    callback_data=f"vpn_extend_24:{request_id}",
+                ),
+                InlineKeyboardButton(
+                    text="Добавить 72 часа",
+                    callback_data=f"vpn_extend_72:{request_id}",
+                ),
+            ]
+        ]
+    )
+
+
 def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[

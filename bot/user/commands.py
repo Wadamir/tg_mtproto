@@ -1,8 +1,10 @@
 from aiogram import F, Router
 import logging
+import io
 from html import escape
 from datetime import datetime, timedelta, timezone
 import aiohttp
+import qrcode
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import StateFilter
@@ -18,6 +20,7 @@ from bot.keyboards.main import (
     moderator_user_keyboard,
     privileged_command_keyboard,
     role_keyboard,
+    vpn_extension_keyboard,
 )
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
@@ -105,6 +108,26 @@ def _vpn_registration_expiry(registration: dict) -> datetime | None:
         ).replace(tzinfo=timezone.utc)
         return issued_at + timedelta(days=settings.vpn_duration_days)
     except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _vpn_qr_image(registration: dict) -> BufferedInputFile | None:
+    payload = registration.get("qr_payload")
+    if isinstance(payload, str) and payload:
+        buffer = io.BytesIO()
+        qrcode.make(payload).save(buffer, format="PNG")
+        return BufferedInputFile(
+            buffer.getvalue(),
+            filename="vpn-qr.png",
+        )
+
+    qr_image_path = registration.get("qr_image_path")
+    if not isinstance(qr_image_path, str) or not qr_image_path:
+        return None
+    try:
+        with open(qr_image_path, "rb") as qr_file:
+            return BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+    except FileNotFoundError:
         return None
 
 
@@ -197,6 +220,7 @@ async def handle_register(
         paid_group=settings.xui_paid_group,
         vip_group=settings.xui_vip_group,
         verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
     )
 
     try:
@@ -222,8 +246,11 @@ async def handle_register(
         await message.answer(text(user["language"], "vpn_register_error"))
         return
 
-    with open(saved["qr_image_path"], "rb") as qr_file:
-        image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+    image = _vpn_qr_image(saved)
+    if image is None:
+        logger.error("QR image could not be generated for Telegram user %s", message.from_user.id)
+        await message.answer(text(user["language"], "vpn_register_error"))
+        return
 
     await message.answer_photo(
         photo=image,
@@ -271,6 +298,27 @@ async def handle_admin_message(
         await state.clear()
         await message.answer(text(language, "choose_language_first"))
         return
+
+    latest_support = user_repository.latest_support_message(message.from_user.id)
+    if latest_support:
+        try:
+            last_sent = datetime.strptime(
+                latest_support["created_at"],
+                "%Y-%m-%d %H:%M:%S UTC",
+            ).replace(tzinfo=timezone.utc)
+            now = datetime.now(timezone.utc)
+            available_at = last_sent + timedelta(hours=1)
+            if available_at > now:
+                remaining = available_at - now
+                hours, remainder = divmod(int(remaining.total_seconds()), 3600)
+                minutes = remainder // 60
+                wait_text = f"{hours} ч {minutes} мин" if hours else f"{minutes} мин"
+                await message.answer(
+                    text(language, "support_rate_limited", remaining=wait_text)
+                )
+                return
+        except (KeyError, TypeError, ValueError):
+            pass
 
     created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     try:
@@ -350,6 +398,30 @@ async def handle_text_menu(
         if user is None:
             await message.answer(text(language, "choose_language_first"))
             return
+        latest_support = user_repository.latest_support_message(message.from_user.id)
+        if latest_support:
+            try:
+                last_sent = datetime.strptime(
+                    latest_support["created_at"],
+                    "%Y-%m-%d %H:%M:%S UTC",
+                ).replace(tzinfo=timezone.utc)
+                now = datetime.now(timezone.utc)
+                available_at = last_sent + timedelta(hours=1)
+                if available_at > now:
+                    remaining = available_at - now
+                    hours, remainder = divmod(int(remaining.total_seconds()), 3600)
+                    minutes = remainder // 60
+                    wait_text = f"{hours} ч {minutes} мин" if hours else f"{minutes} мин"
+                    await message.answer(
+                        text(
+                            language,
+                            "support_rate_limited",
+                            remaining=wait_text,
+                        )
+                    )
+                    return
+            except (KeyError, TypeError, ValueError):
+                pass
         await state.set_state(AdminMessageStates.waiting)
         await message.answer(
             text(language, "admin_message_prompt")
@@ -366,25 +438,51 @@ async def handle_text_menu(
         if registration and registration["qr_image_path"]:
             expires_at = _vpn_registration_expiry(registration)
             if expires_at is not None and expires_at > datetime.now(timezone.utc):
-                try:
-                    with open(registration["qr_image_path"], "rb") as qr_file:
-                        image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+                image = _vpn_qr_image(registration)
+                if image is not None:
+                    now = datetime.now(timezone.utc)
+                    remaining_seconds = (expires_at - now).total_seconds()
+                    reply_markup = None
+                    if remaining_seconds < 86400:
+                        latest_extension = user_repository.latest_extension_request(
+                            message.from_user.id
+                        )
+                        latest_extension_at = None
+                        if latest_extension:
+                            try:
+                                latest_extension_at = datetime.strptime(
+                                    latest_extension["requested_at"],
+                                    "%Y-%m-%d %H:%M:%S UTC",
+                                ).replace(tzinfo=timezone.utc)
+                            except (KeyError, TypeError, ValueError):
+                                pass
+                        if (
+                            latest_extension_at is None
+                            or latest_extension_at + timedelta(hours=1) <= now
+                        ):
+                            reply_markup = vpn_extension_keyboard(language)
+                        else:
+                            reply_markup = None
+                    caption = text(
+                        language,
+                        "vpn_status",
+                        expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
+                        days=int(remaining_seconds // 86400),
+                        hours=int((remaining_seconds % 86400) // 3600),
+                    )
+                    if remaining_seconds < 86400 and latest_extension_at is not None:
+                        if latest_extension_at + timedelta(hours=1) > now:
+                            caption += "\n\n" + text(
+                                language,
+                                "vpn_extension_sent",
+                                requested_at=latest_extension["requested_at"],
+                            )
                     await message.answer_photo(
                         photo=image,
-                        caption=text(
-                            language,
-                            "vpn_status",
-                            expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
-                            days=int((expires_at - datetime.now(timezone.utc)).total_seconds() // 86400),
-                            hours=int(
-                                ((expires_at - datetime.now(timezone.utc)).total_seconds() % 86400)
-                                // 3600
-                            ),
-                        ),
+                        caption=caption,
+                        reply_markup=reply_markup,
                     )
                     return
-                except FileNotFoundError:
-                    pass
             else:
                 await message.answer(
                     text(

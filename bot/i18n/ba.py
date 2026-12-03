@@ -91,6 +91,19 @@ MESSAGES = {
         "Ваҡыты: {duration_days} көн\n"
         "Ваҡыты бөтөү: {expires_at}"
     ),
+    "vpn_request_extension": "Оҙайтма һорарға",
+    "vpn_extension_sent": "Оҙайтыуға һоратыу ебәрелде: {requested_at}",
+    "vpn_extension_requested": "Оҙайтыуға һоратыу ебәрелде.",
+    "vpn_extension_notification": (
+        "QR-кодты оҙайтыу һоратыуы\n"
+        "Ҡулланыусы: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "QR-код тамамланырға ҡалған: {remaining}\n"
+        "Һоратыу ебәрелде: {requested_at}"
+    ),
+    "vpn_extension_extended": "QR-код {hours} сәғәткә оҙайтылды. Яңы ваҡыты: {expires_at}",
+    "vpn_extension_failed": "QR-кодты оҙайтып булманы. Һуңынан тағы ҡарағыҙ.",
+    "support_rate_limited": "Хәбәрҙәр 1 сәғәттә бер тапҡырҙан күберәк ебәрелмәй. {remaining} һуң ҡабатлап була.",
     "admin_access_denied": "Бөҙәре команда өсөн администратор хоҡуғы кәрәк.",
     "admin_system": (
         "Сервер торошо:\n"

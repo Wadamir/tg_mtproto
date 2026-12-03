@@ -158,6 +158,118 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def latest_support_message(self, telegram_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM support_messages
+                WHERE telegram_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (telegram_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def latest_extension_request(self, telegram_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM vpn_extension_requests
+                WHERE telegram_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (telegram_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def create_extension_request(
+        self,
+        telegram_id: int,
+        vpn_registration_id: int,
+        xui_client_id: str,
+        requested_at: str,
+    ) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO vpn_extension_requests (
+                    telegram_id,
+                    vpn_registration_id,
+                    xui_client_id,
+                    requested_at,
+                    status
+                ) VALUES (?, ?, ?, ?, 'pending')
+                """,
+                (
+                    telegram_id,
+                    vpn_registration_id,
+                    xui_client_id,
+                    requested_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_extension_requests WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_extension_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM vpn_extension_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_vpn_registration(self, registration_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (registration_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def extend_vpn_registration(
+        self,
+        registration_id: int,
+        expires_at: str,
+    ) -> dict | None:
+        with self.database._connect() as connection:
+            connection.execute(
+                "UPDATE vpn_registrations SET expires_at = ? WHERE id = ?",
+                (expires_at, registration_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (registration_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def handle_extension_request(
+        self,
+        request_id: int,
+        handled_by: int,
+        handled_at: str,
+    ) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_extension_requests
+                SET status = 'handled', handled_at = ?, handled_by = ?
+                WHERE id = ? AND status = 'pending'
+                """,
+                (handled_at, handled_by, request_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_extension_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def active_vpn_registrations(self) -> list[dict]:
         with self.database._connect() as connection:
             rows = connection.execute(

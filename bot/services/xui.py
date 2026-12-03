@@ -33,6 +33,7 @@ class XUIService:
         vip_group: str | None = None,
         verify_ssl: bool = False,
         api_token: str | None = None,
+        limit_hwid: int | None = None,
     ):
         self.panel_url = panel_url.rstrip("/") + "/"
         self.username = username
@@ -44,6 +45,7 @@ class XUIService:
         self.paid_group = paid_group.strip() if paid_group else None
         self.vip_group = vip_group.strip() if vip_group else None
         self.verify_ssl = verify_ssl
+        self.limit_hwid = limit_hwid
         self.csrf_token: str | None = None
 
     def _request_headers(
@@ -643,6 +645,72 @@ class XUIService:
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
 
+    async def extend_client(
+        self,
+        inbound_id: int,
+        client_id: str,
+        expiry_time_ms: int,
+    ) -> None:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            await self._discover_base_path(session)
+            if not self.api_token:
+                await self._login(session)
+
+            inbound = await self._get_inbound(session)
+            inbound_settings = json.loads(inbound.get("settings", "{}"))
+            clients = inbound_settings.get("clients", [])
+            client = next(
+                (
+                    item
+                    for item in clients
+                    if str(item.get("id") or item.get("password") or "") == client_id
+                ),
+                None,
+            )
+            if client is None:
+                raise XUIServiceError("The 3X-UI client was not found")
+
+            client["expiryTime"] = expiry_time_ms
+            inbound_settings["clients"] = clients
+            settings_json = json.dumps(inbound_settings, separators=(",", ":"))
+            url = self.panel_url + f"panel/api/inbounds/updateClient/{client_id}"
+            async with session.post(
+                url,
+                json={
+                    "id": inbound_id,
+                    "settings": settings_json,
+                },
+                headers=self._request_headers({
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                }),
+            ) as response:
+                response_text = await response.text()
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not extend 3X-UI client, HTTP "
+                        f"{response.status}: {response_text[:500]}"
+                    )
+                try:
+                    data = json.loads(response_text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError(
+                        "3X-UI returned invalid updateClient JSON"
+                    ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not extend 3X-UI client: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
         data = None
         last_status = None
@@ -721,7 +789,7 @@ class XUIService:
             client = {
                 "id": client_id,
                 "email": email,
-                "limitIp": 0,
+                "limitIp": self.limit_hwid or 0,
                 "totalGB": 0,
                 "enable": True,
                 "flow": "xtls-rprx-vision",
@@ -733,7 +801,7 @@ class XUIService:
             client = {
                 "id": client_id,
                 "email": email,
-                "limitIp": 0,
+                "limitIp": self.limit_hwid or 0,
                 "totalGB": 0,
                 "enable": True,
                 "tgId": telegram_id,
@@ -744,7 +812,7 @@ class XUIService:
             client = {
                 "password": client_id,
                 "email": email,
-                "limitIp": 0,
+                "limitIp": self.limit_hwid or 0,
                 "totalGB": 0,
                 "enable": True,
                 "tgId": telegram_id,

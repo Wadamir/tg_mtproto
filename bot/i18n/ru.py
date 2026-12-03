@@ -90,6 +90,19 @@ MESSAGES = {
         "Действует: {duration_days} дн.\n"
         "Истекает: {expires_at}"
     ),
+    "vpn_request_extension": "Запросить продление",
+    "vpn_extension_sent": "Запрос на продление был отправлен: {requested_at}",
+    "vpn_extension_requested": "Запрос на продление отправлен.",
+    "vpn_extension_notification": (
+        "Запрос на продление QR-кода\n"
+        "Пользователь: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "До истечения QR-кода осталось: {remaining}\n"
+        "Запрос отправлен: {requested_at}"
+    ),
+    "vpn_extension_extended": "QR-код продлён на {hours} ч. Новый срок: {expires_at}",
+    "vpn_extension_failed": "Не удалось продлить QR-код. Попробуйте позже.",
+    "support_rate_limited": "Отправка сообщений возможна не чаще 1 раза в час. Повторить можно через {remaining}.",
     "admin_access_denied": "Для этой команды нужны права администратора.",
     "admin_system": (
         "Состояние сервера:\n"
