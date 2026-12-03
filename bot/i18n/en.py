@@ -126,6 +126,17 @@ MESSAGES = {
         "Total /start visits: {total_visits}\n"
         "Visits today: {visits_today}"
     ),
+    "admin_3xui_stats": (
+        "3X-UI statistics:\n"
+        "Inbound: {inbound_total} total, {inbound_enabled} enabled\n"
+        "Inbound traffic: incoming {inbound_up} GB, outgoing {inbound_down} GB\n"
+        "Clients: {client_total} total, {client_enabled} enabled\n"
+        "Active clients: {client_active}\n"
+        "Expired clients: {client_expired}\n"
+        "Clients with exhausted limits: {client_limited}\n"
+        "Client traffic: incoming {client_up} GB, outgoing {client_down} GB"
+    ),
+    "admin_3xui_stats_unavailable": "3X-UI statistics are temporarily unavailable.",
     "moderator_stats": (
         "Moderator statistics:\n"
         "Registered users today: {registered_today}\n"

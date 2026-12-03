@@ -1,4 +1,5 @@
 import asyncio
+import aiohttp
 from datetime import datetime, timedelta, timezone
 from html import escape
 
@@ -11,6 +12,7 @@ from bot.admin.access import is_privileged
 from bot.config.settings import settings
 from bot.i18n import text
 from bot.repositories.user_repository import UserRepository
+from bot.services.xui import XUIService, XUIServiceError
 from bot.i18n import text
 
 
@@ -41,6 +43,10 @@ def _display_name(row: dict) -> str:
     if row.get("username"):
         return f"@{row['username']}"
     return str(row["telegram_id"])
+
+
+def _bytes_to_gb(value: int) -> float:
+    return round(max(int(value or 0), 0) / (1024 * 1024 * 1024), 2)
 
 
 @router.message(Command("system"))
@@ -141,18 +147,79 @@ async def handle_admin_stats(
         await message.answer(text("en", "admin_access_denied"))
         return
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    user = user_repository.get(message.from_user.id)
+    language = user["language"] if user else "ru"
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
     stats = user_repository.admin_stats(now)
-    await message.answer(
-        text(
-            "ru",
-            "admin_stats",
-            total_users=stats["total_users"],
-            registered_today=stats["registered_today"],
-            total_registrations=stats["total_registrations"],
-            active_users=stats["active_users"],
-            active_vpn=stats["active_vpn"],
-            total_visits=stats["total_visits"],
-            visits_today=stats["visits_today"],
+    base_text = text(
+        language,
+        "admin_stats",
+        total_users=stats["total_users"],
+        registered_today=stats["registered_today"],
+        total_registrations=stats["total_registrations"],
+        active_users=stats["active_users"],
+        active_vpn=stats["active_vpn"],
+        total_visits=stats["total_visits"],
+        visits_today=stats["visits_today"],
+    )
+
+    xui = XUIService(
+        panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
+        username=settings.xui_username,
+        password=settings.xui_pwd,
+        inbound_id=settings.xui_inbound_id,
+        verify_ssl=settings.xui_verify_ssl,
+    )
+    try:
+        inbounds = await xui.list_inbounds()
+        clients = await xui.list_client_usage()
+
+        enabled_inbounds = sum(1 for inbound in inbounds if inbound.get("enable", True))
+        inbound_up = sum(int(inbound.get("up", 0) or 0) for inbound in inbounds)
+        inbound_down = sum(int(inbound.get("down", 0) or 0) for inbound in inbounds)
+
+        now_ms = int(now_dt.timestamp() * 1000)
+        enabled_clients = sum(1 for client in clients if client.get("enable", True))
+        active_clients = 0
+        expired_clients = 0
+        limited_clients = 0
+        client_up = 0
+        client_down = 0
+        for client in clients:
+            up = int(client.get("up", 0) or 0)
+            down = int(client.get("down", 0) or 0)
+            client_up += up
+            client_down += down
+            limit_bytes = int(client.get("totalGB", 0) or 0) * 1024 * 1024 * 1024
+            expiry_time = int(client.get("expiryTime", 0) or 0)
+            if expiry_time > 0 and now_ms >= expiry_time:
+                expired_clients += 1
+            elif limit_bytes > 0 and up + down >= limit_bytes:
+                limited_clients += 1
+            elif client.get("enable", True):
+                active_clients += 1
+
+        xui_text = text(
+            language,
+            "admin_3xui_stats",
+            inbound_total=len(inbounds),
+            inbound_enabled=enabled_inbounds,
+            inbound_up=_bytes_to_gb(inbound_up),
+            inbound_down=_bytes_to_gb(inbound_down),
+            client_total=len(clients),
+            client_enabled=enabled_clients,
+            client_active=active_clients,
+            client_expired=expired_clients,
+            client_limited=limited_clients,
+            client_up=_bytes_to_gb(client_up),
+            client_down=_bytes_to_gb(client_down),
         )
+    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        xui_text = text(language, "admin_3xui_stats_unavailable")
+
+    await message.answer(
+        base_text + "\n\n" + xui_text
     )

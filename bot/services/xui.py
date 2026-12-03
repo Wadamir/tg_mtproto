@@ -447,6 +447,46 @@ class XUIService:
             )
         return data.get("obj") or []
 
+    async def list_inbounds(self) -> list[dict]:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            await self._discover_base_path(session)
+            if not self.api_token:
+                await self._login(session)
+
+            url = self.panel_url + "panel/api/inbounds/list"
+            async with session.get(
+                url,
+                headers=self._request_headers({
+                    "Accept": "application/json",
+                }),
+            ) as response:
+                text = await response.text()
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not read 3X-UI inbounds, HTTP {response.status}: "
+                        f"{text[:500]}"
+                    )
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError(
+                        "3X-UI returned invalid inbounds/list JSON"
+                    ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not read 3X-UI inbounds: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+        return data.get("obj") or []
+
     async def delete_client(self, email: str) -> None:
         ssl_context = None
         if not self.verify_ssl:

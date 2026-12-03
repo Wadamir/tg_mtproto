@@ -127,6 +127,17 @@ MESSAGES = {
         "Барлыҡ /start инү: {total_visits}\n"
         "Бөгөн инеү: {visits_today}"
     ),
+    "admin_3xui_stats": (
+        "3X-UI статистикаһы:\n"
+        "Inbound: барлығы {inbound_total}, ҡабыҙылған {inbound_enabled}\n"
+        "Inbound трафигы: килеүсе {inbound_up} ГБ, сығыусы {inbound_down} ГБ\n"
+        "Клиенттар: барлығы {client_total}, ҡабыҙылған {client_enabled}\n"
+        "Әүҙем клиенттар: {client_active}\n"
+        "Ваҡыты үткән клиенттар: {client_expired}\n"
+        "Лимиты бөткән клиенттар: {client_limited}\n"
+        "Клиенттар трафигы: килеүсе {client_up} ГБ, сығыусы {client_down} ГБ"
+    ),
+    "admin_3xui_stats_unavailable": "3X-UI статистикаһы ваҡытлыса асылмай.",
     "moderator_stats": (
         "Модератор статистикаһы:\n"
         "Бөгөн теркәлгән ҡулланыусылар: {registered_today}\n"
