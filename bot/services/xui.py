@@ -531,19 +531,40 @@ class XUIService:
     async def get_client_state(
         self,
         client_id: str,
+        telegram_id: int,
     ) -> dict | None:
         clients = await self.list_client_usage()
-        for client in clients:
-            if not isinstance(client, dict):
-                continue
-            matches_client_id = str(
-                client.get("id")
-                or client.get("password")
-                or ""
-            ) == client_id
-            matches_email = str(client.get("email") or "") == client_id
-            matches_sub_id = str(client.get("subId") or client.get("sub_id") or "") == client_id
-            if matches_client_id or matches_email or matches_sub_id:
+
+        def walk(value):
+            if isinstance(value, dict):
+                yield value
+                settings_value = value.get("settings")
+                if isinstance(settings_value, str):
+                    try:
+                        settings_value = json.loads(settings_value)
+                    except json.JSONDecodeError:
+                        settings_value = None
+                if settings_value is not None:
+                    yield from walk(settings_value)
+                for nested in value.values():
+                    if isinstance(nested, (dict, list)):
+                        yield from walk(nested)
+            elif isinstance(value, list):
+                for nested in value:
+                    yield from walk(nested)
+
+        for client in walk(clients):
+            candidates = (
+                client.get("id"),
+                client.get("password"),
+                client.get("email"),
+                client.get("subId"),
+                client.get("sub_id"),
+            )
+            if any(str(candidate or "") == client_id for candidate in candidates):
+                return client
+            tg_id = str(client.get("tgId") or client.get("tg_id") or "")
+            if tg_id and tg_id == str(telegram_id):
                 return client
         return None
 

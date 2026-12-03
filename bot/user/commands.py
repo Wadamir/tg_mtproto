@@ -458,6 +458,7 @@ async def handle_text_menu(
                 xui = _vpn_xui_service()
                 client = await xui.get_client_state(
                     registration["xui_client_id"],
+                    message.from_user.id,
                 )
                 xui_state_loaded = True
                 if client is not None:
@@ -472,7 +473,7 @@ async def handle_text_menu(
                                 timezone.utc,
                             )
                         else:
-                            expires_at = _vpn_registration_expiry(registration)
+                            expires_at = datetime.max.replace(tzinfo=timezone.utc)
                 else:
                     expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
             except (XUIServiceError, aiohttp.ClientError, TimeoutError):
