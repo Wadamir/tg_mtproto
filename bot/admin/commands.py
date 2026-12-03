@@ -205,7 +205,7 @@ async def handle_admin_stats(
         username=settings.xui_username,
         password=settings.xui_pwd,
         inbound_id=settings.xui_inbound_id,
-        free_inbound_id=settings.xui_free_inbound_id,
+        free_group=settings.xui_free_group,
         verify_ssl=settings.xui_verify_ssl,
     )
     try:

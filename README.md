@@ -34,7 +34,9 @@ XUI_ACCESS_URL=replace_with_xui_access_url
 XUI_API_TOKEN=replace_with_xui_api_token
 VPN_DURATION_DAYS=7
 XUI_INBOUND_ID=replace_with_inbound_id
-XUI_FREE_INBOUND_ID=replace_with_free_inbound_id
+XUI_FREE_GROUP=tg_free
+XUI_PAID_GROUP=tg_paid
+XUI_VIP_GROUP=
 XUI_VERIFY_SSL=false
 ```
 
@@ -50,9 +52,10 @@ The bot reads the scheme and port from this URL, then connects locally through
 `XUI_INBOUND_ID` is optional when exactly one inbound is enabled. Set it to
 the numeric ID shown by 3X-UI if there are several enabled inbounds.
 
-`XUI_FREE_INBOUND_ID` identifies the inbound used for newly issued free VPN
-clients. If omitted, the bot looks for an enabled inbound whose remark or tag
-is `tg_free`. The paid inbound can be managed separately as `tg_paid`.
+`XUI_FREE_GROUP` assigns newly issued free VPN clients to the 3X-UI client
+group with this name. If omitted, no free-group assignment is applied.
+`XUI_PAID_GROUP` and `XUI_VIP_GROUP` are reserved for later paid/VIP
+membership rules.
 
 Generate `XUI_API_TOKEN` in 3X-UI under **Settings → Security → API Token**
 with the `admin` scope, copy it once, and keep it in `.env`.

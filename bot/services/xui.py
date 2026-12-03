@@ -28,7 +28,7 @@ class XUIService:
         password: str | None = None,
         host_header: str | None = None,
         inbound_id: int | None = None,
-        free_inbound_id: int | None = None,
+        free_group: str | None = None,
         verify_ssl: bool = False,
         api_token: str | None = None,
     ):
@@ -38,7 +38,7 @@ class XUIService:
         self.host_header = host_header
         self.api_token = api_token.strip() if api_token else None
         self.inbound_id = inbound_id
-        self.free_inbound_id = free_inbound_id
+        self.free_group = free_group.strip() if free_group else None
         self.verify_ssl = verify_ssl
         self.csrf_token: str | None = None
 
@@ -153,7 +153,7 @@ class XUIService:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
-            inbound = await self._get_inbound(session, free_inbound=True)
+            inbound = await self._get_inbound(session)
 
             client_id = str(uuid.uuid4())
             registration_date = registered_at[:10]
@@ -171,6 +171,12 @@ class XUIService:
                 telegram_id,
                 int(expires_at_dt.timestamp() * 1000),
             )
+            if self.free_group:
+                await self._add_client_to_group(
+                    session,
+                    [email],
+                    self.free_group,
+                )
 
         payload = self._build_uri(inbound, client_id, email, first_name)
         qr_directory = Path(storage_path).parent / "qrcodes"
@@ -526,11 +532,7 @@ class XUIService:
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
 
-    async def _get_inbound(
-        self,
-        session: aiohttp.ClientSession,
-        free_inbound: bool = False,
-    ) -> dict:
+    async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
         data = None
         last_status = None
         for base_url in self._base_url_candidates():
@@ -571,41 +573,6 @@ class XUIService:
         inbounds = data.get("obj") or []
         if not inbounds:
             raise XUIServiceError("No inbounds found in 3X-UI")
-
-        if free_inbound:
-            inbound = None
-            if self.free_inbound_id is not None:
-                inbound = next(
-                    (
-                        item
-                        for item in inbounds
-                        if int(item["id"]) == self.free_inbound_id
-                    ),
-                    None,
-                )
-            if inbound is None:
-                inbound = next(
-                    (
-                        item
-                        for item in inbounds
-                        if str(
-                            item.get("remark")
-                            or item.get("tag")
-                            or ""
-                        ).strip().lower()
-                        == "tg_free"
-                    ),
-                    None,
-                )
-            if inbound is None:
-                raise XUIServiceError(
-                    "Free inbound tg_free was not found in 3X-UI"
-                )
-            if not inbound.get("enable", True):
-                raise XUIServiceError(
-                    "Free inbound tg_free is disabled in 3X-UI"
-                )
-            return inbound
 
         if self.inbound_id is not None:
             inbound = next(
@@ -714,6 +681,51 @@ class XUIService:
             "3X-UI client created: inbound_id=%s email=%s [success]",
             inbound["id"],
             email,
+        )
+
+    async def _add_client_to_group(
+        self,
+        session: aiohttp.ClientSession,
+        emails: list[str],
+        group_name: str,
+    ) -> None:
+        url = self.panel_url + "panel/api/clients/groups/bulkAdd"
+        async with session.post(
+            url,
+            json={
+                "emails": emails,
+                "group": group_name,
+            },
+            headers=self._request_headers({
+                "Accept": "application/json, text/plain, */*",
+                "X-Requested-With": "XMLHttpRequest",
+                "Content-Type": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not add 3X-UI client to group, HTTP "
+                    f"{response.status}: {text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid client-group JSON"
+                ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            message = data.get("msg") if isinstance(data, dict) else ""
+            raise XUIServiceError(
+                f"Could not add 3X-UI client to group: "
+                f"{message or 'success=false'}"
+            )
+
+        logger.info(
+            "3X-UI client added to group: emails=%s group=%s [success]",
+            emails,
+            group_name,
         )
 
     def _get_stream_settings(self, inbound: dict) -> dict:
