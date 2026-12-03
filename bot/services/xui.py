@@ -728,27 +728,33 @@ class XUIService:
                 raise XUIServiceError(
                     "3X-UI returned invalid inbound settings"
                 )
+
             clients = inbound_settings.get("clients", [])
             client = next(
                 (
                     item
                     for item in clients
                     if str(item.get("id") or item.get("password") or "") == client_id
+                    or str(item.get("email") or "") == client_id
                 ),
                 None,
             )
             if client is None:
+                client = await self.get_client_state(client_id, 0)
+            if client is None:
                 raise XUIServiceError("The 3X-UI client was not found")
 
-            client["expiryTime"] = expiry_time_ms
-            inbound_settings["clients"] = clients
-            settings_json = json.dumps(inbound_settings, separators=(",", ":"))
-            url = self.panel_url + f"panel/api/inbounds/updateClient/{client_id}"
+            email = str(client.get("email") or "").strip()
+            if not email:
+                raise XUIServiceError("The 3X-UI client has no email")
+
+            encoded_email = quote(email, safe="")
+            url = self.panel_url + f"panel/api/clients/update/{encoded_email}"
             async with session.post(
                 url,
                 json={
-                    "id": inbound_id,
-                    "settings": settings_json,
+                    "email": email,
+                    "expiryTime": expiry_time_ms,
                 },
                 headers=self._request_headers({
                     "Accept": "application/json",
