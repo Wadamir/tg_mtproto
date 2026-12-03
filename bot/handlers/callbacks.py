@@ -392,6 +392,21 @@ async def handle_vpn_extension_admin(
             client_id=registration["xui_client_id"],
             expiry_time_ms=int(new_expiry.timestamp() * 1000),
         )
+        verification = await xui.get_client_state(
+            registration["xui_client_id"],
+            request["telegram_id"],
+        )
+        if verification is None:
+            raise XUIServiceError(
+                "3X-UI client disappeared after extension"
+            )
+        verified_expiry_ms = int(
+            verification.get("expiryTime", 0) or 0
+        )
+        if abs(verified_expiry_ms - int(new_expiry.timestamp() * 1000)) > 1000:
+            raise XUIServiceError(
+                "3X-UI did not persist the requested expiry"
+            )
         updated = user_repository.extend_vpn_registration(
             registration["id"],
             expires_at,
@@ -418,6 +433,20 @@ async def handle_vpn_extension_admin(
 
     user = user_repository.get(request["telegram_id"])
     language = user["language"] if user else "ru"
+    admin_name = " ".join(
+        part
+        for part in (
+            user.get("first_name") if user else None,
+            user.get("last_name") if user else None,
+        )
+        if part
+    )
+    if not admin_name:
+        admin_name = (
+            f"@{user['username']}"
+            if user and user.get("username")
+            else str(request["telegram_id"])
+        )
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
     except Exception:
@@ -425,17 +454,49 @@ async def handle_vpn_extension_admin(
             "Could not remove VPN extension buttons from admin message",
             exc_info=True,
         )
-    await callback.bot.send_message(
-        chat_id=request["telegram_id"],
-        text=text(
-            language,
-            "vpn_extension_approved",
+    try:
+        await callback.bot.send_message(
+            chat_id=request["telegram_id"],
+            text=text(
+                language,
+                "vpn_extension_approved",
+                hours=hours,
+                expires_at=expires_at,
+            ),
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify user about approved VPN extension request_id=%s",
+            request_id,
+        )
+
+    try:
+        await callback.bot.send_message(
+            chat_id=callback.from_user.id,
+            text=text(
+                "ru",
+                "vpn_extension_admin_approved",
+                name=escape(admin_name),
+                telegram_id=request["telegram_id"],
+                hours=hours,
+                expires_at=expires_at,
+            ),
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify admin about approved VPN extension request_id=%s",
+            request_id,
+        )
+
+    await callback.answer(
+        text(
+            "ru",
+            "vpn_extension_admin_approved",
+            name=escape(admin_name),
+            telegram_id=request["telegram_id"],
             hours=hours,
             expires_at=expires_at,
         ),
-    )
-    await callback.answer(
-        text("ru", "vpn_extension_extended", hours=hours, expires_at=expires_at),
         show_alert=True,
     )
 
