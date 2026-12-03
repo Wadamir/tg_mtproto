@@ -28,6 +28,8 @@ A minimal Telegram bot for user registration.
 - `DONATION_1`, `DONATION_2`, `DONATION_3`, and `DONATION_4` set the four
   supported Telegram Stars donation amounts. Defaults are `10`, `100`, `500`,
   and `1000`.
+- `XUI_EXPAND_1`, `XUI_EXPAND_2`, `XUI_EXPAND_3`, and `XUI_EXPAND_4` set the
+  four VPN extension options in hours. Defaults are `1`, `24`, `168`, and `720`.
 
 ## 3X-UI configuration
 
@@ -41,6 +43,10 @@ DONATION_1=10
 DONATION_2=100
 DONATION_3=500
 DONATION_4=1000
+XUI_EXPAND_1=1
+XUI_EXPAND_2=24
+XUI_EXPAND_3=168
+XUI_EXPAND_4=720
 XUI_INBOUND_ID=replace_with_inbound_id
 XUI_FREE_GROUP=tg_free
 XUI_PAID_GROUP=tg_paid

@@ -172,26 +172,24 @@ def vpn_extension_keyboard(language: str) -> InlineKeyboardMarkup:
 
 
 def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="Добавить 24 часа",
-                    callback_data=f"vpn_extend_24:{request_id}",
-                ),
-                InlineKeyboardButton(
-                    text="Добавить 72 часа",
-                    callback_data=f"vpn_extend_72:{request_id}",
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text="Decline",
-                    callback_data=f"vpn_decline:{request_id}",
-                ),
-            ]
-        ]
-    )
+    expand_buttons = [
+        InlineKeyboardButton(
+            text=f"Добавить {hours} ч.",
+            callback_data=f"vpn_extend_{hours}:{request_id}",
+        )
+        for hours in settings.xui_expand_hours
+    ]
+    rows = [
+        expand_buttons[index:index + 2]
+        for index in range(0, len(expand_buttons), 2)
+    ]
+    rows.append([
+        InlineKeyboardButton(
+            text="Decline",
+            callback_data=f"vpn_decline:{request_id}",
+        )
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def vpn_recreate_keyboard(language: str) -> InlineKeyboardMarkup:

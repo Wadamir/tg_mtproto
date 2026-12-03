@@ -331,7 +331,7 @@ async def handle_vpn_extension_admin(
     except (AttributeError, ValueError):
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return
-    if hours not in (24, 72):
+    if hours not in settings.xui_expand_hours:
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return
 

@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     donation_2: int = Field(default=100, alias="DONATION_2")
     donation_3: int = Field(default=500, alias="DONATION_3")
     donation_4: int = Field(default=1000, alias="DONATION_4")
+    xui_expand_1: int = Field(default=1, alias="XUI_EXPAND_1")
+    xui_expand_2: int = Field(default=24, alias="XUI_EXPAND_2")
+    xui_expand_3: int = Field(default=168, alias="XUI_EXPAND_3")
+    xui_expand_4: int = Field(default=720, alias="XUI_EXPAND_4")
     xui_access_url: str
     xui_api_token: str
     xui_username: str | None = None
@@ -130,6 +134,27 @@ class Settings(BaseSettings):
             )
         return amount
 
+    @field_validator(
+        "xui_expand_1",
+        "xui_expand_2",
+        "xui_expand_3",
+        "xui_expand_4",
+        mode="before",
+    )
+    @classmethod
+    def validate_xui_expand(cls, value):
+        try:
+            hours = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "XUI_EXPAND variables must contain positive integers"
+            ) from exc
+        if hours < 1:
+            raise ValueError(
+                "XUI_EXPAND variables must contain positive integers"
+            )
+        return hours
+
     @property
     def donation_amounts(self) -> tuple[int, ...]:
         values = (
@@ -137,6 +162,16 @@ class Settings(BaseSettings):
             self.donation_2,
             self.donation_3,
             self.donation_4,
+        )
+        return tuple(dict.fromkeys(values))
+
+    @property
+    def xui_expand_hours(self) -> tuple[int, ...]:
+        values = (
+            self.xui_expand_1,
+            self.xui_expand_2,
+            self.xui_expand_3,
+            self.xui_expand_4,
         )
         return tuple(dict.fromkeys(values))
 
