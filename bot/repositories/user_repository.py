@@ -1,4 +1,5 @@
 from bot.db.db import Database
+from bot.config.settings import settings
 
 
 def _clean_user_text(value: str | None) -> str | None:
@@ -126,7 +127,7 @@ class UserRepository:
     ) -> dict | None:
         if not isinstance(telegram_id, int) or telegram_id <= 0:
             raise ValueError("Invalid Telegram user ID")
-        if stars not in (10, 100, 300, 500):
+        if stars not in settings.donation_amounts:
             raise ValueError("Invalid donation amount")
         charge_id = _clean_user_text(telegram_payment_charge_id)
         if not charge_id or len(charge_id) > 255:

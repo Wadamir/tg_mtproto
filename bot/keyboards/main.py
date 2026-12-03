@@ -5,6 +5,7 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 from bot.i18n import language_codes, language_flag, language_name, text
+from bot.config.settings import settings
 
 
 def language_keyboard() -> InlineKeyboardMarkup:
@@ -141,10 +142,10 @@ def role_keyboard(
 
 
 def donate_keyboard(language: str) -> InlineKeyboardMarkup:
-    amounts = (10, 100, 300, 500)
+    amounts = settings.donation_amounts
     buttons = [
         InlineKeyboardButton(
-            text=text(language, f"donate_{amount}_stars"),
+            text=f"⭐ {amount}",
             callback_data=f"donate_{amount}_stars",
         )
         for amount in amounts

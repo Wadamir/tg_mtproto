@@ -28,10 +28,8 @@ router = Router()
 logger = logging.getLogger(__name__)
 
 DONATION_AMOUNTS = {
-    "donate_10_stars": 10,
-    "donate_100_stars": 100,
-    "donate_300_stars": 300,
-    "donate_500_stars": 500,
+    f"donate_{amount}_stars": amount
+    for amount in settings.donation_amounts
 }
 
 

@@ -25,6 +25,9 @@ A minimal Telegram bot for user registration.
 - `VPN_DURATION_DAYS` controls the number of days assigned to each new VPN
   registration. It must be an integer greater than zero.
 
+- `DONATION_AMOUNTS` is a comma-separated list of supported Telegram Stars
+  donations. The default is `10,100,500,1000`.
+
 ## 3X-UI configuration
 
 Set these values in `.env`:
@@ -33,6 +36,7 @@ Set these values in `.env`:
 XUI_ACCESS_URL=replace_with_xui_access_url
 XUI_API_TOKEN=replace_with_xui_api_token
 VPN_DURATION_DAYS=7
+DONATION_AMOUNTS=10,100,500,1000
 XUI_INBOUND_ID=replace_with_inbound_id
 XUI_FREE_GROUP=tg_free
 XUI_PAID_GROUP=tg_paid

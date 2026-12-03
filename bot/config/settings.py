@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     app_debug: bool = False
     db_path: str = "storage/db/bot.sqlite3"
     vpn_duration_days: int = 7
+    donation_amounts_raw: str = Field(
+        default="10,100,500,1000",
+        alias="DONATION_AMOUNTS",
+    )
     xui_access_url: str
     xui_api_token: str
     xui_username: str | None = None
@@ -104,6 +108,43 @@ class Settings(BaseSettings):
         if days < 1:
             raise ValueError("VPN_DURATION_DAYS must be at least 1")
         return days
+
+    @field_validator("donation_amounts_raw", mode="before")
+    @classmethod
+    def validate_donation_amounts(cls, value):
+        if value in ("", None):
+            return "10,100,500,1000"
+        normalized = str(value).replace(";", ",").replace(" ", ",")
+        parts = [part.strip() for part in normalized.split(",") if part.strip()]
+        if not 1 <= len(parts) <= 4:
+            raise ValueError(
+                "DONATION_AMOUNTS must contain 1 to 4 comma-separated integers"
+            )
+        values = []
+        seen = set()
+        for part in parts:
+            try:
+                amount = int(part)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    "DONATION_AMOUNTS must contain positive integers"
+                ) from exc
+            if amount < 1:
+                raise ValueError(
+                    "DONATION_AMOUNTS must contain positive integers"
+                )
+            if amount not in seen:
+                seen.add(amount)
+                values.append(amount)
+        return ",".join(str(amount) for amount in values)
+
+    @property
+    def donation_amounts(self) -> tuple[int, ...]:
+        return tuple(
+            int(part)
+            for part in self.donation_amounts_raw.split(",")
+            if part
+        )
 
     @property
     def xui_panel_url(self) -> str:
