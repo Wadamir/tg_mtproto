@@ -105,6 +105,9 @@ MESSAGES = {
         "Request sent: {requested_at}"
     ),
     "vpn_extension_extended": "QR code extended by {hours} hours. New expiry: {expires_at}",
+    "vpn_extension_approved": "Extension for {hours} hours has been approved.\nNew expiry time: {expires_at}",
+    "vpn_extension_declined": "Your QR code extension was declined by an administrator.",
+    "vpn_extension_declined_wait": "You can request another extension after 24 hours, at {available_at}.",
     "vpn_extension_failed": "Could not extend the QR code. Please try again later.",
     "support_rate_limited": "Messages can be sent no more than once per hour. Try again in {remaining}.",
     "vpn_recreate_prompt": "Your QR code may have been deleted. Would you like to get a new one?",

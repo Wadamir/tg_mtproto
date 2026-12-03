@@ -239,6 +239,23 @@ async def handle_vpn_extension_request(
 
     latest = user_repository.latest_extension_request(callback.from_user.id)
     latest_at = _parse_utc(latest["requested_at"]) if latest else None
+    decline_available_at = None
+    if latest and latest["status"] == "declined":
+        declined_at = _parse_utc(latest.get("handled_at", ""))
+        if declined_at is not None:
+            decline_available_at = declined_at + timedelta(hours=24)
+    if decline_available_at is not None and decline_available_at > now:
+        await callback.answer(
+            text(
+                language,
+                "vpn_extension_declined_wait",
+                available_at=decline_available_at.strftime(
+                    "%Y-%m-%d %H:%M:%S UTC"
+                ),
+            ),
+            show_alert=True,
+        )
+        return
     if latest_at is not None and latest_at + timedelta(hours=1) > now:
         remaining = latest_at + timedelta(hours=1) - now
         await callback.answer(
@@ -381,6 +398,7 @@ async def handle_vpn_extension_admin(
             request_id,
             callback.from_user.id,
             handled_at,
+            status="approved",
         ) is None:
             await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
             return
@@ -406,13 +424,83 @@ async def handle_vpn_extension_admin(
         chat_id=request["telegram_id"],
         text=text(
             language,
-            "vpn_extension_extended",
+            "vpn_extension_approved",
             hours=hours,
             expires_at=expires_at,
         ),
     )
     await callback.answer(
         text("ru", "vpn_extension_extended", hours=hours, expires_at=expires_at),
+        show_alert=True,
+    )
+
+
+@router.callback_query(F.data.startswith("vpn_decline:"))
+async def handle_vpn_extension_decline(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    if callback.from_user.id != settings.bot_admin_id:
+        await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
+        return
+
+    try:
+        request_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError, IndexError):
+        await callback.answer(text("ru", "invalid_command"), show_alert=True)
+        return
+
+    request = user_repository.get_extension_request(request_id)
+    if request is None or request["status"] != "pending":
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    registration = user_repository.get_vpn_registration(request["vpn_registration_id"])
+    if (
+        registration is None
+        or registration["telegram_id"] != request["telegram_id"]
+        or registration["xui_client_id"] != request["xui_client_id"]
+    ):
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    now = datetime.now(timezone.utc)
+    handled_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
+    handled = user_repository.handle_extension_request(
+        request_id,
+        callback.from_user.id,
+        handled_at,
+        status="declined",
+    )
+    if handled is None:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    available_at = (now + timedelta(hours=24)).strftime(
+        "%Y-%m-%d %H:%M:%S UTC"
+    )
+    user = user_repository.get(request["telegram_id"])
+    language = user["language"] if user else "ru"
+    await callback.bot.send_message(
+        chat_id=request["telegram_id"],
+        text=(
+            text(language, "vpn_extension_declined")
+            + "\n"
+            + text(language, "vpn_extension_declined_wait", available_at=available_at)
+        ),
+    )
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        logger.warning(
+            "Could not remove declined VPN extension buttons",
+            exc_info=True,
+        )
+    await callback.answer(
+        "Продление отклонено",
         show_alert=True,
     )
 

@@ -179,6 +179,12 @@ def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
                     text="Добавить 72 часа",
                     callback_data=f"vpn_extend_72:{request_id}",
                 ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text="Decline",
+                    callback_data=f"vpn_decline:{request_id}",
+                ),
             ]
         ]
     )

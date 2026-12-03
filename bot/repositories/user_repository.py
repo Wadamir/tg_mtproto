@@ -280,15 +280,18 @@ class UserRepository:
         request_id: int,
         handled_by: int,
         handled_at: str,
+        status: str = "approved",
     ) -> dict | None:
+        if status not in ("approved", "declined"):
+            return None
         with self.database._connect() as connection:
             cursor = connection.execute(
                 """
                 UPDATE vpn_extension_requests
-                SET status = 'handled', handled_at = ?, handled_by = ?
+                SET status = ?, handled_at = ?, handled_by = ?
                 WHERE id = ? AND status = 'pending'
                 """,
-                (handled_at, handled_by, request_id),
+                (status, handled_at, handled_by, request_id),
             )
             if cursor.rowcount == 0:
                 return None

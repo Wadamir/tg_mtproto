@@ -512,6 +512,7 @@ async def handle_text_menu(
                             message.from_user.id
                         )
                         latest_extension_at = None
+                        decline_available_at = None
                         if latest_extension:
                             try:
                                 latest_extension_at = datetime.strptime(
@@ -520,7 +521,21 @@ async def handle_text_menu(
                                 ).replace(tzinfo=timezone.utc)
                             except (KeyError, TypeError, ValueError):
                                 pass
+                            if latest_extension["status"] == "declined":
+                                try:
+                                    declined_at = datetime.strptime(
+                                        latest_extension["handled_at"],
+                                        "%Y-%m-%d %H:%M:%S UTC",
+                                    ).replace(tzinfo=timezone.utc)
+                                    decline_available_at = declined_at + timedelta(hours=24)
+                                except (KeyError, TypeError, ValueError):
+                                    pass
                         if (
+                            decline_available_at is not None
+                            and decline_available_at > now
+                        ):
+                            reply_markup = None
+                        elif (
                             latest_extension_at is None
                             or latest_extension_at + timedelta(hours=1) <= now
                         ):
