@@ -55,6 +55,19 @@ def _bytes_to_mb(value: int) -> str:
     return f"{mb:.1f}"
 
 
+def _client_traffic(client: dict) -> tuple[int, int]:
+    traffic = client.get("traffic")
+    if isinstance(traffic, dict):
+        up = int(traffic.get("up", 0) or 0)
+        down = int(traffic.get("down", 0) or 0)
+        if up or down:
+            return up, down
+    return (
+        int(client.get("up", 0) or 0),
+        int(client.get("down", 0) or 0),
+    )
+
+
 def _telegram_display(user_repository: UserRepository, telegram_id: int | str | None) -> str:
     if telegram_id in (None, "", 0, "0"):
         return "—"
@@ -263,8 +276,7 @@ async def handle_admin_stats(
         client_lines = []
         inactive_clients = 0
         for client in clients:
-            up = int(client.get("up", 0) or 0)
-            down = int(client.get("down", 0) or 0)
+            up, down = _client_traffic(client)
             traffic = _bytes_to_mb(up + down)
             expiry_time = int(client.get("expiryTime", 0) or 0)
             limit_bytes = int(client.get("totalGB", 0) or 0) * 1024 * 1024 * 1024
