@@ -131,16 +131,17 @@ MESSAGES = {
     ),
     "admin_3xui_stats": (
         "Статистика 3X-UI:\n"
-        "Inbound: всего {inbound_total}, включено {inbound_enabled}\n"
-        "Трафик inbound: входящий {inbound_up} ГБ, исходящий {inbound_down} ГБ\n"
-        "Клиенты: всего {client_total}, включено {client_enabled}\n"
-        "Активных клиентов: {client_active}\n"
-        "Истекших клиентов: {client_expired}\n"
-        "Клиентов с исчерпанным лимитом: {client_limited}\n"
-        "Трафик клиентов: входящий {client_up} ГБ, исходящий {client_down} ГБ\n"
-        "Истекают в ближайшие 24 часа: {expiring_count}\n"
-        "{expiring}"
+        "Inbound: всего {inbound_total}, ID: {inbound_ids}\n\n"
+        "Клиенты:\n"
+        "{clients}\n\n"
+        "Группы:\n"
+        "{groups}"
     ),
+    "3xui_expired": "истек",
+    "3xui_remaining": "ещё {days} дн. {hours} ч.",
+    "3xui_clients_empty": "Клиентов нет.",
+    "3xui_groups_empty": "Групп нет.",
+    "3xui_clients_truncated": "… показано 30 из {total}",
     "admin_3xui_stats_unavailable": "Статистика 3X-UI временно недоступна.",
     "moderator_stats": (
         "Статистика модератора:\n"

@@ -49,6 +49,32 @@ def _bytes_to_gb(value: int) -> float:
     return round(max(int(value or 0), 0) / (1024 * 1024 * 1024), 2)
 
 
+def _bytes_to_mb(value: int) -> str:
+    mb = max(int(value or 0), 0) / (1024 * 1024)
+    return f"{mb:.1f}"
+
+
+def _telegram_display(user_repository: UserRepository, telegram_id: int | str | None) -> str:
+    if telegram_id in (None, "", 0, "0"):
+        return "—"
+    try:
+        user = user_repository.get(int(telegram_id))
+    except (TypeError, ValueError):
+        return "—"
+    if not user:
+        return str(telegram_id)
+    name = " ".join(
+        part
+        for part in (user.get("first_name"), user.get("last_name"))
+        if part
+    )
+    if name:
+        return name
+    if user.get("username"):
+        return f"@{user['username']}"
+    return str(telegram_id)
+
+
 @router.message(Command("system"))
 async def handle_admin_system(
     message: Message,
@@ -213,64 +239,91 @@ async def handle_admin_stats(
     try:
         inbounds = await xui.list_inbounds()
         clients = await xui.list_client_usage()
+        groups = await xui.list_client_groups()
 
-        enabled_inbounds = sum(1 for inbound in inbounds if inbound.get("enable", True))
-        inbound_up = sum(int(inbound.get("up", 0) or 0) for inbound in inbounds)
-        inbound_down = sum(int(inbound.get("down", 0) or 0) for inbound in inbounds)
+        inbound_ids = ", ".join(str(inbound["id"]) for inbound in inbounds)
+        if not inbound_ids:
+            inbound_ids = "—"
 
-        now_ms = int(now_dt.timestamp() * 1000)
-        enabled_clients = sum(1 for client in clients if client.get("enable", True))
-        active_clients = 0
-        expired_clients = 0
-        limited_clients = 0
-        client_up = 0
-        client_down = 0
+        client_lines = []
         for client in clients:
             up = int(client.get("up", 0) or 0)
             down = int(client.get("down", 0) or 0)
-            client_up += up
-            client_down += down
-            limit_bytes = int(client.get("totalGB", 0) or 0) * 1024 * 1024 * 1024
+            traffic = _bytes_to_mb(up + down)
             expiry_time = int(client.get("expiryTime", 0) or 0)
-            if expiry_time > 0 and now_ms >= expiry_time:
-                expired_clients += 1
-            elif limit_bytes > 0 and up + down >= limit_bytes:
-                limited_clients += 1
-            elif client.get("enable", True):
-                active_clients += 1
-
-        expiring = user_repository.expiring_qr_stats(now, 24)
-        expiring_lines = []
-        for row in expiring["expiring"]:
-            name = escape(_display_name(row))
-            expiring_lines.append(
-                text(
-                    language,
-                    "stats_expiring_line",
-                    name=name,
-                    expires_at=row["expires_at"],
+            if expiry_time > 0:
+                expiry_dt = datetime.fromtimestamp(expiry_time / 1000, timezone.utc)
+                remaining = expiry_dt - now_dt
+                if remaining.total_seconds() <= 0:
+                    duration = text(language, "3xui_expired")
+                else:
+                    hours = int(remaining.total_seconds() // 3600)
+                    duration = text(
+                        language,
+                        "3xui_remaining",
+                        days=hours // 24,
+                        hours=hours % 24,
+                    )
+            else:
+                duration = "∞"
+            telegram_name = escape(
+                _telegram_display(
+                    user_repository,
+                    client.get("tgId") or client.get("tg_id"),
                 )
             )
-        expiring_text = "\n".join(expiring_lines)
-        if not expiring_text:
-            expiring_text = text(language, "stats_expiring_empty")
+            email = escape(str(client.get("email") or "—"))
+            group = escape(
+                str(
+                    client.get("groupName")
+                    or client.get("group_name")
+                    or "—"
+                )
+            )
+            enabled = "●" if client.get("enable", True) else "○"
+            client_lines.append(
+                f"{enabled} <code>{telegram_name}</code> | "
+                f"{email} | {group} | {traffic} MB | {duration}"
+            )
+
+        if not client_lines:
+            client_lines.append(text(language, "3xui_clients_empty"))
+        if len(client_lines) > 30:
+            shown = client_lines[:30]
+            shown.append(
+                text(
+                    language,
+                    "3xui_clients_truncated",
+                    total=len(client_lines),
+                )
+            )
+            client_lines = shown
+
+        group_lines = []
+        for group in groups:
+            name = escape(str(group.get("name") or group.get("groupName") or "—"))
+            count = group.get("clientCount")
+            if count is None:
+                count = group.get("clients")
+            if count is None:
+                count = group.get("memberCount")
+            if count is None:
+                count = group.get("count")
+            if count is None:
+                count = group.get("members")
+            if count is None:
+                count = 0
+            group_lines.append(f"• {name}: <b>{count}</b>")
+        if not group_lines:
+            group_lines.append(text(language, "3xui_groups_empty"))
 
         xui_text = text(
             language,
             "admin_3xui_stats",
             inbound_total=len(inbounds),
-            inbound_enabled=enabled_inbounds,
-            inbound_up=_bytes_to_gb(inbound_up),
-            inbound_down=_bytes_to_gb(inbound_down),
-            client_total=len(clients),
-            client_enabled=enabled_clients,
-            client_active=active_clients,
-            client_expired=expired_clients,
-            client_limited=limited_clients,
-            client_up=_bytes_to_gb(client_up),
-            client_down=_bytes_to_gb(client_down),
-            expiring_count=len(expiring["expiring"]),
-            expiring=expiring_text,
+            inbound_ids=inbound_ids,
+            clients="\n".join(client_lines),
+            groups="\n".join(group_lines),
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
         xui_text = text(language, "admin_3xui_stats_unavailable")

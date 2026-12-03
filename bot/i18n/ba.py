@@ -132,14 +132,17 @@ MESSAGES = {
     ),
     "admin_3xui_stats": (
         "3X-UI статистикаһы:\n"
-        "Inbound: барлығы {inbound_total}, ҡабыҙылған {inbound_enabled}\n"
-        "Inbound трафигы: килеүсе {inbound_up} ГБ, сығыусы {inbound_down} ГБ\n"
-        "Клиенттар: барлығы {client_total}, ҡабыҙылған {client_enabled}\n"
-        "Әүҙем клиенттар: {client_active}\n"
-        "Ваҡыты үткән клиенттар: {client_expired}\n"
-        "Лимиты бөткән клиенттар: {client_limited}\n"
-        "Клиенттар трафигы: килеүсе {client_up} ГБ, сығыусы {client_down} ГБ"
+        "Inbound: барлығы {inbound_total}, ID: {inbound_ids}\n\n"
+        "Клиенттар:\n"
+        "{clients}\n\n"
+        "Төркөмдәр:\n"
+        "{groups}"
     ),
+    "3xui_expired": "ваҡыты үткән",
+    "3xui_remaining": "тағы {days} көн {hours} сәғәт",
+    "3xui_clients_empty": "Клиенттар юҡ.",
+    "3xui_groups_empty": "Төркөмдәр юҡ.",
+    "3xui_clients_truncated": "… 30 из {total} күрһәтелгән",
     "admin_3xui_stats_unavailable": "3X-UI статистикаһы ваҡытлыса асылмай.",
     "moderator_stats": (
         "Модератор статистикаһы:\n"
