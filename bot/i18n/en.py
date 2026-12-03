@@ -37,7 +37,7 @@ MESSAGES = {
         "Time: {created_at}\n\n"
         "{message}"
     ),
-    "donation_saved": "Thank you! Your donation of {stars} Stars has been recorded.",
+    "donation_saved": "Thank you for your {stars} Stars donation! We work for you!",
     "vpn_help": (
         "How to connect VPN:\n\n"
         "Streisand is recommended for the easiest setup, but you can use any compatible VPN application.\n\n"
