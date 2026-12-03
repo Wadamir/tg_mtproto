@@ -222,8 +222,13 @@ async def handle_start(
 async def handle_register(
     message: Message,
     user_repository: UserRepository,
+    telegram_id: int | None = None,
 ) -> None:
-    user = _ensure_registered(message, user_repository)
+    owner_id = telegram_id if telegram_id is not None else message.from_user.id
+    user = user_repository.get(owner_id)
+    if user is None:
+        user = _ensure_registered(message, user_repository)
+        owner_id = user["telegram_id"]
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     xui = XUIService(
@@ -242,7 +247,7 @@ async def handle_register(
 
     try:
         registration = await xui.create_registration(
-            telegram_id=message.from_user.id,
+            telegram_id=owner_id,
             first_name=user["first_name"],
             registered_at=user["registered_at"],
             storage_path=settings.db_path,
@@ -250,7 +255,7 @@ async def handle_register(
             duration_days=settings.vpn_duration_days,
         )
         saved = user_repository.save_vpn_registration(
-            telegram_id=message.from_user.id,
+            telegram_id=owner_id,
             xui_inbound_id=registration["xui_inbound_id"],
             xui_client_id=registration["xui_client_id"],
             qr_payload=registration["qr_payload"],
@@ -259,13 +264,13 @@ async def handle_register(
             expires_at=registration["expires_at"],
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
-        logger.exception("Could not register VPN for Telegram user %s", message.from_user.id)
+        logger.exception("Could not register VPN for Telegram user %s", owner_id)
         await message.answer(text(user["language"], "vpn_register_error"))
         return
 
     image = _vpn_qr_image(saved)
     if image is None:
-        logger.error("QR image could not be generated for Telegram user %s", message.from_user.id)
+        logger.error("QR image could not be generated for Telegram user %s", owner_id)
         await message.answer(text(user["language"], "vpn_register_error"))
         return
 

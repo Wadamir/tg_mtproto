@@ -200,11 +200,15 @@ async def handle_vpn_recreate_yes(
 
     registration = user_repository.latest_vpn_registration(callback.from_user.id)
     if registration:
-        user_repository.mark_registration_deleted(registration["id"])
+        user_repository.clear_vpn_registration(registration["id"])
 
     from bot.user.commands import handle_register
 
-    await handle_register(callback.message, user_repository)
+    await handle_register(
+        callback.message,
+        user_repository,
+        telegram_id=callback.from_user.id,
+    )
     await callback.answer()
 
 
