@@ -25,11 +25,14 @@ def command_keyboard(language: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(text=text(language, "command_language")),
-                KeyboardButton(text=text(language, "command_qr")),
+                KeyboardButton(text=text(language, "command_vpn")),
             ],
             [
                 KeyboardButton(text=text(language, "command_donate")),
                 KeyboardButton(text=text(language, "command_admin_message")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_help")),
             ],
         ],
         resize_keyboard=True,
@@ -42,7 +45,7 @@ def moderator_user_keyboard(language: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(text=text(language, "command_language")),
-                KeyboardButton(text=text(language, "command_qr")),
+                KeyboardButton(text=text(language, "command_vpn")),
             ],
             [
                 KeyboardButton(text=text(language, "command_donate")),
@@ -50,6 +53,7 @@ def moderator_user_keyboard(language: str) -> ReplyKeyboardMarkup:
             ],
             [
                 KeyboardButton(text=text(language, "role_moderator")),
+                KeyboardButton(text=text(language, "command_help")),
             ],
         ],
         resize_keyboard=True,
@@ -77,7 +81,7 @@ def admin_user_keyboard(language: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(text=text(language, "command_language")),
-                KeyboardButton(text=text(language, "command_qr")),
+                KeyboardButton(text=text(language, "command_vpn")),
             ],
             [
                 KeyboardButton(text=text(language, "command_donate")),
@@ -85,6 +89,7 @@ def admin_user_keyboard(language: str) -> ReplyKeyboardMarkup:
             ],
             [
                 KeyboardButton(text=text(language, "role_admin")),
+                KeyboardButton(text=text(language, "command_help")),
             ],
         ],
         resize_keyboard=True,
@@ -146,7 +151,7 @@ def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(text=text(language, "command_language")),
-                KeyboardButton(text=text(language, "command_qr")),
+                KeyboardButton(text=text(language, "command_vpn")),
             ],
             [
                 KeyboardButton(text=text(language, "command_donate")),
@@ -158,6 +163,9 @@ def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
             ],
             [
                 KeyboardButton(text=text(language, "command_stats")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_help")),
             ],
         ],
         resize_keyboard=True,

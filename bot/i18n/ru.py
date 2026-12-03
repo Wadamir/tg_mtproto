@@ -23,7 +23,7 @@ MESSAGES = {
     "command_register": "🔑 /register",
     "command_status": "⏳ /status",
     "command_help": "📖 Помощь",
-    "command_qr": "🔲 QR",
+    "command_vpn": "🔐 VPN",
     "command_language": "🌐 Язык",
     "command_donate": "⭐ Поддержать",
     "command_admin_message": "✉️ Написать админу",
@@ -46,11 +46,12 @@ MESSAGES = {
     ),
     "donation_saved": "Спасибо! Ваше пожертвование на {stars} Stars сохранено.",
     "vpn_help": (
-        "Как подключить Streisand:\n\n"
-        "1. Установите приложение:\n"
+        "Как подключить VPN:\n\n"
+        "Для удобной настройки рекомендуется Streisand, но можно использовать любое совместимое приложение для VPN.\n\n"
+        "1. Установите приложение (Streisand рекомендуется):\n"
         "   Apple iPhone/iPad: https://apps.apple.com/ru/app/streisand/id6450534064\n"
         "   Android: https://play.google.com/store/apps/details?id=app.streisand.vpn\n\n"
-        "2. В боте нажмите кнопку <b>QR</b> или отправьте /register.\n"
+        "2. В боте нажмите кнопку <b>VPN</b> или отправьте /register.\n"
         "   Бот создаст личную конфигурацию и пришлет QR-код.\n\n"
         "3. Откройте Streisand и разрешите доступ к камере.\n"
         "   Нажмите <b>Сканировать QR-код</b>, <b>Добавить конфигурацию</b> или кнопку <b>+</b>.\n"
@@ -86,14 +87,11 @@ MESSAGES = {
         "Истекает: {expires_at}\n"
         "Осталось: {days} дн., {hours} ч."
     ),
-    "vpn_usage_short": "Откройте Streisand, выберите «Сканировать QR-код» или «Импорт QR», отсканируйте изображение, выберите новый профиль и нажмите «Подключить».",
+    "vpn_usage_short": "Откройте совместимое приложение для VPN (рекомендуется Streisand), импортируйте этот QR-код или конфигурацию, выберите новый профиль и нажмите «Подключить».",
     "vpn_issued": (
         "Конфигурация VPN выдана\n\n"
-        "Telegram ID: <code>{telegram_id}</code>\n"
         "Выдана: {issued_at}\n"
         "Действует: {duration_days} дн.\n"
-        "Inbound ID: {inbound_id}\n"
-        "Client ID: <code>{client_id}</code>\n"
         "Истекает: {expires_at}"
     ),
     "admin_access_denied": "Для этой команды нужны права администратора.",

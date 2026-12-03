@@ -24,7 +24,7 @@ MESSAGES = {
     "command_register": "🔑 /register",
     "command_status": "⏳ /status",
     "command_help": "📖 Ярҙам",
-    "command_qr": "🔲 QR",
+    "command_vpn": "🔐 VPN",
     "command_language": "🌐 Тел",
     "command_donate": "⭐ Ярҙам итеү",
     "command_admin_message": "✉️ Админға яҙырға",
@@ -47,11 +47,12 @@ MESSAGES = {
     ),
     "donation_saved": "Рәхмәт! {stars} Stars ярҙамы һаҡланды.",
     "vpn_help": (
-        "Streisand-ты нисек тоташырға:\n\n"
-        "1. Ҡушымтаны ҡуйығыҙ:\n"
+        "VPN-ды нисек тоташырға:\n\n"
+        "Һуңайлы көйләү өсөн Streisand-ты ҡулланыу тәҡдим ителә, әммә башҡа ярашлы VPN ҡушымталарын ҙа ҡуллана алаһығыҙ.\n\n"
+        "1. Ҡушымтаны ҡуйығыҙ (Streisand-ты ҡулланыу тәҡдим ителә):\n"
         "   Apple iPhone/iPad: https://apps.apple.com/ru/app/streisand/id6450534064\n"
         "   Android: https://play.google.com/store/apps/details?id=app.streisand.vpn\n\n"
-        "2. Ботта <b>QR</b> төймәһенә баҫығыҙ йәки /register ебәрегеҙ.\n"
+        "2. Ботта <b>VPN</b> төймәһенә баҫығыҙ йәки /register ебәрегеҙ.\n"
         "   Бот шәхси конфигурацияны төҙөп, QR-код ебәрәсәк.\n\n"
         "3. Streisand-ты асығыҙ һәм камераға рөхсәт бирегеҙ.\n"
         "   <b>QR-кодты сканлау</b>, <b>Конфигурация өҫтеү</b> йәки <b>+</b> төймәһен һайлағыҙ.\n"
@@ -87,14 +88,11 @@ MESSAGES = {
         "Вақыты бөтөү: {expires_at}\n"
         "Ҡалған: {days} көн, {hours} сәғәт"
     ),
-    "vpn_usage_short": "Streisand-ты асығыҙ, «QR-кодты сканлау» йәки «QR импорт» һайлағыҙ, һүрәтте сканлағыҙ, яңы профилде һайлағыҙ һәм «Тоташтырыу» төймәһенә баҫығыҙ.",
+    "vpn_usage_short": "Ярашлы VPN ҡушымтаһын асығыҙ (Streisand-ты ҡулланыу тәҡдим ителә), был QR-кодты йәки конфигурацияны импортылағыҙ, яңы профилде һайлағыҙ һәм «Тоташтырыу» төймәһенә баҫығыҙ.",
     "vpn_issued": (
         "VPN конфигурацияһы бирелде\n\n"
-        "Telegram ID: <code>{telegram_id}</code>\n"
         "Бирелгәс: {issued_at}\n"
         "Ваҡыты: {duration_days} көн\n"
-        "Inbound ID: {inbound_id}\n"
-        "Client ID: <code>{client_id}</code>\n"
         "Ваҡыты бөтөү: {expires_at}"
     ),
     "admin_access_denied": "Бөҙәре команда өсөн администратор хоҡуғы кәрәк.",

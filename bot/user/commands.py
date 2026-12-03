@@ -215,11 +215,8 @@ async def handle_register(
         caption=text(
             user["language"],
             "vpn_issued",
-            telegram_id=saved["telegram_id"],
             issued_at=saved["issued_at"],
             duration_days=settings.vpn_duration_days,
-            inbound_id=saved["xui_inbound_id"],
-            client_id=saved["xui_client_id"],
             expires_at=saved["expires_at"],
         )
         + "\n\n"
@@ -360,6 +357,10 @@ async def handle_text_menu(
         )
         return
 
+    if message.text == text(language, "command_help"):
+        await message.answer(text(language, "vpn_help"))
+        return
+
     if message.text == text(language, "command_donate"):
         if user is None:
             await message.answer(text(language, "choose_language_first"))
@@ -383,7 +384,7 @@ async def handle_text_menu(
         )
         return
 
-    if message.text == text(language, "command_qr"):
+    if message.text == text(language, "command_vpn"):
         if user is None:
             user = _ensure_registered(message, user_repository)
             language = user["language"]
