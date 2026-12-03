@@ -92,8 +92,37 @@ def _uptime() -> str:
     return f"{days}d {hours}h {minutes}m"
 
 
+def _bot_rss_mb() -> float:
+    status_path = Path("/proc/self/status")
+    if not status_path.exists():
+        return 0.0
+    for line in status_path.read_text().splitlines():
+        if line.startswith("VmRSS:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                try:
+                    return round(int(parts[1]) / 1024, 1)
+                except ValueError:
+                    return 0.0
+    return 0.0
+
+
+def _audio_disk_usage() -> tuple[dict, str]:
+    disk_path = Path("/storage/audio")
+    if not disk_path.exists():
+        disk_path = Path("/")
+    disk = shutil.disk_usage(disk_path)
+    result = {
+        "total_gb": round(disk.total / (1024 ** 3), 2),
+        "used_gb": round(disk.used / (1024 ** 3), 2),
+        "free_gb": round(disk.free / (1024 ** 3), 2),
+        "percent": round(disk.used / disk.total * 100, 1) if disk.total else 0.0,
+    }
+    return result, str(disk_path)
+
+
 def collect_system_metrics() -> dict:
-    disk = shutil.disk_usage("/")
+    disk, disk_path = _audio_disk_usage()
     cpu_percent = _cpu_usage()
     _record_cpu_sample(cpu_percent)
     return {
@@ -103,11 +132,8 @@ def collect_system_metrics() -> dict:
         "cpu_1_hour": round(_average_cpu(60 * 60), 1),
         "cpu_24_hours": round(_average_cpu(24 * 60 * 60), 1),
         "memory": _memory_usage(),
-        "disk": {
-            "total_gb": round(disk.total / (1024 ** 3), 2),
-            "used_gb": round(disk.used / (1024 ** 3), 2),
-            "free_gb": round(disk.free / (1024 ** 3), 2),
-            "percent": round(disk.used / disk.total * 100, 1) if disk.total else 0.0,
-        },
+        "bot_rss_mb": _bot_rss_mb(),
+        "disk": disk,
+        "disk_path": disk_path,
         "uptime": _uptime(),
     }

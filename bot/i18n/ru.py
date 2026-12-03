@@ -13,7 +13,7 @@ MESSAGES = {
     "not_specified": "Не указано",
     "choose_language_first": "Сначала выберите язык командой /start.",
     "vpn_register_error": "Не удалось зарегистрировать VPN. Повторите попытку позже.",
-    "invalid_command": "Неверная команда.",
+    "invalid_command": "Не понял, отправьте правильную команду.",
     "invalid_language": "Неверный язык.",
     "available_commands": (
         "Доступные команды:\n"
@@ -24,6 +24,27 @@ MESSAGES = {
     "command_status": "⏳ /status",
     "command_help": "📖 Помощь",
     "command_qr": "🔲 QR",
+    "command_language": "🌐 Язык",
+    "command_donate": "⭐ Поддержать",
+    "command_admin_message": "✉️ Написать админу",
+    "donate_title": "Поддержать проект",
+    "donate_description": "Выберите сумму пожертвования.",
+    "donate_10_stars": "⭐ 10",
+    "donate_100_stars": "⭐ 100",
+    "donate_300_stars": "⭐ 300",
+    "donate_500_stars": "⭐ 500",
+    "admin_message_prompt": "Отправьте сообщение для администратора.",
+    "admin_message_cancel_hint": "Для отмены отправьте /start.",
+    "admin_message_saved": "Сообщение сохранено и отправлено администратору.",
+    "admin_message_invalid": "Сообщение должно содержать от 1 до 4000 символов.",
+    "admin_message_notification": (
+        "Новое сообщение в поддержку\n"
+        "От: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "Время: {created_at}\n\n"
+        "{message}"
+    ),
+    "donation_saved": "Спасибо! Ваше пожертвование на {stars} Stars сохранено.",
     "vpn_help": (
         "Как подключить Streisand:\n\n"
         "1. Установите приложение:\n"
@@ -52,23 +73,28 @@ MESSAGES = {
     "role_admin": "👑 Администратор",
     "role_changed": "Режим переключен: {role}",
     "role_switch_title": "🔄 Переключить режим:",
+    "moderator_stats_button": "📊 Статистика",
     "mode_buttons_title": "Доступные кнопки:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
     "command_stats": "📊 /stats",
     "vpn_status_none": "Вы ещё не получали конфигурацию VPN.",
     "vpn_status_expired": "Конфигурация VPN, выданная {issued_at}, закончилась.",
+    "vpn_qr_expired": "Извините, Ваш QR-код уже истек.",
     "vpn_status": (
         "Конфигурация VPN действует.\n"
         "Истекает: {expires_at}\n"
         "Осталось: {days} дн., {hours} ч."
     ),
+    "vpn_usage_short": "Откройте Streisand, выберите «Сканировать QR-код» или «Импорт QR», отсканируйте изображение, выберите новый профиль и нажмите «Подключить».",
     "vpn_issued": (
         "Конфигурация VPN выдана\n\n"
         "Telegram ID: <code>{telegram_id}</code>\n"
         "Выдана: {issued_at}\n"
+        "Действует: {duration_days} дн.\n"
         "Inbound ID: {inbound_id}\n"
-        "Client ID: <code>{client_id}</code>"
+        "Client ID: <code>{client_id}</code>\n"
+        "Истекает: {expires_at}"
     ),
     "admin_access_denied": "Для этой команды нужны права администратора.",
     "admin_system": (
@@ -78,6 +104,13 @@ MESSAGES = {
         "Аптайм: {uptime}\n"
         "Память: {memory_used} / {memory_total} МБ ({memory_percent}%)\n"
         "Диск: {disk_used} / {disk_total} ГБ, свободно {disk_free} ГБ ({disk_percent}% занято)"
+    ),
+    "admin_system_compact": (
+        "⚙️ <b>Системная информация</b>\n\n"
+        "Аптайм: {uptime}\n"
+        "Использование CPU: {cpu_percent}%\n"
+        "Использование памяти: {memory_percent}% (Bot RSS: {bot_rss_mb} МБ)\n"
+        "Диск: {disk_percent}% занято ({disk_path})"
     ),
     "admin_users_empty": "Зарегистрированных пользователей нет.",
     "admin_users_title": "Зарегистрированные пользователи: {count}",
@@ -101,5 +134,14 @@ MESSAGES = {
         "Активных выдачи VPN: {active_vpn}\n"
         "Всего входов /start: {total_visits}\n"
         "Входов сегодня: {visits_today}"
+    ),
+    "moderator_stats": (
+        "Статистика модератора:\n"
+        "Пользователей зарегистрировано сегодня: {registered_today}\n"
+        "Пользователей зарегистрировано всего: {total_users}\n"
+        "QR-кодов выдано сегодня: {qr_today}\n"
+        "QR-кодов выдано всего: {total_qr}\n"
+        "Активные QR-коды: {active_qr}\n"
+        "Истекшие QR-коды: {expired_qr}"
     ),
 }

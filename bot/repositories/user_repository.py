@@ -1,6 +1,16 @@
 from bot.db.db import Database
 
 
+def _clean_user_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return "".join(
+        char
+        for char in value
+        if char in "\n\r\t" or ord(char) >= 32
+    ).strip()
+
+
 class UserRepository:
     def __init__(self, database: Database):
         self.database = database
@@ -79,6 +89,61 @@ class UserRepository:
                 """,
                 (telegram_id, first_name, last_name, username, visited_at),
             )
+
+    def save_support_message(
+        self,
+        telegram_id: int,
+        first_name: str | None,
+        last_name: str | None,
+        username: str | None,
+        message: str,
+        created_at: str,
+    ) -> dict:
+        if not isinstance(telegram_id, int) or telegram_id <= 0:
+            raise ValueError("Invalid Telegram user ID")
+        cleaned = _clean_user_text(message)
+        if not cleaned or len(cleaned) > 4000:
+            raise ValueError("Support message must contain 1 to 4000 characters")
+        return self.database.save_support_message(
+            telegram_id=telegram_id,
+            first_name=_clean_user_text(first_name),
+            last_name=_clean_user_text(last_name),
+            username=_clean_user_text(username),
+            message=cleaned,
+            created_at=created_at,
+        )
+
+    def save_donation(
+        self,
+        telegram_id: int,
+        stars: int,
+        telegram_payment_charge_id: str,
+        provider_payment_charge_id: str,
+        currency: str,
+        total_amount: int,
+        invoice_payload: str,
+        created_at: str,
+    ) -> dict | None:
+        if not isinstance(telegram_id, int) or telegram_id <= 0:
+            raise ValueError("Invalid Telegram user ID")
+        if stars not in (10, 100, 300, 500):
+            raise ValueError("Invalid donation amount")
+        charge_id = _clean_user_text(telegram_payment_charge_id)
+        if not charge_id or len(charge_id) > 255:
+            raise ValueError("Invalid Telegram payment charge ID")
+        payload = _clean_user_text(invoice_payload)
+        if not payload or len(payload) > 255:
+            raise ValueError("Invalid invoice payload")
+        return self.database.save_donation(
+            telegram_id=telegram_id,
+            stars=stars,
+            telegram_payment_charge_id=charge_id,
+            provider_payment_charge_id=provider_payment_charge_id or "",
+            currency=currency,
+            total_amount=total_amount,
+            invoice_payload=payload,
+            created_at=created_at,
+        )
 
     def latest_vpn_registration(self, telegram_id: int) -> dict | None:
         with self.database._connect() as connection:
@@ -245,4 +310,57 @@ class UserRepository:
             "active_users": active_from_latest,
             "registered_today": registered_today,
             "visits_today": visits_today,
+        }
+
+    def moderator_stats(self, now: str) -> dict:
+        today_prefix = now[:10]
+        with self.database._connect() as connection:
+            total_users = connection.execute(
+                "SELECT COUNT(*) FROM users"
+            ).fetchone()[0]
+            registered_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM users
+                WHERE substr(registered_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
+            total_qr = connection.execute(
+                "SELECT COUNT(*) FROM vpn_registrations"
+            ).fetchone()[0]
+            qr_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE substr(issued_at, 1, 10) = ?
+                """,
+                (today_prefix,),
+            ).fetchone()[0]
+            active_qr = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE expires_at != ''
+                  AND expires_at >= ?
+                """,
+                (now,),
+            ).fetchone()[0]
+            expired_qr = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM vpn_registrations
+                WHERE expires_at = ''
+                   OR expires_at < ?
+                """,
+                (now,),
+            ).fetchone()[0]
+
+        return {
+            "total_users": total_users,
+            "registered_today": registered_today,
+            "total_qr": total_qr,
+            "qr_today": qr_today,
+            "active_qr": active_qr,
+            "expired_qr": expired_qr,
         }

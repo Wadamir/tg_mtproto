@@ -13,7 +13,7 @@ MESSAGES = {
     "not_specified": "Not specified",
     "choose_language_first": "Choose a language with /start first.",
     "vpn_register_error": "Could not register VPN. Please try again later.",
-    "invalid_command": "Invalid command.",
+    "invalid_command": "I didn't understand. Please send a correct command.",
     "invalid_language": "Invalid language.",
     "available_commands": (
         "Available commands:\n"
@@ -24,6 +24,27 @@ MESSAGES = {
     "command_status": "⏳ /status",
     "command_help": "📖 Help",
     "command_qr": "🔲 QR",
+    "command_language": "🌐 Language",
+    "command_donate": "⭐ Donate",
+    "command_admin_message": "✉️ Message admin",
+    "donate_title": "Support the project",
+    "donate_description": "Choose a donation amount.",
+    "donate_10_stars": "⭐ 10",
+    "donate_100_stars": "⭐ 100",
+    "donate_300_stars": "⭐ 300",
+    "donate_500_stars": "⭐ 500",
+    "admin_message_prompt": "Send your message for the administrator.",
+    "admin_message_cancel_hint": "Send /start to cancel.",
+    "admin_message_saved": "Your message has been saved and sent to the administrator.",
+    "admin_message_invalid": "Message must contain 1 to 4000 characters.",
+    "admin_message_notification": (
+        "New support message\n"
+        "From: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "Time: {created_at}\n\n"
+        "{message}"
+    ),
+    "donation_saved": "Thank you! Your donation of {stars} Stars has been recorded.",
     "vpn_help": (
         "How to connect Streisand:\n\n"
         "1. Install the app:\n"
@@ -52,23 +73,28 @@ MESSAGES = {
     "role_admin": "👑 Admin",
     "role_changed": "Mode switched to: {role}",
     "role_switch_title": "🔄 Switch mode:",
+    "moderator_stats_button": "📊 Statistics",
     "mode_buttons_title": "Available buttons:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
     "command_stats": "📊 /stats",
     "vpn_status_none": "You have not issued any VPN configuration yet.",
     "vpn_status_expired": "Your VPN configuration issued at {issued_at} has expired.",
+    "vpn_qr_expired": "Sorry, your QR code has expired.",
     "vpn_status": (
         "VPN configuration is active.\n"
         "Expires at: {expires_at}\n"
         "Remaining: {days} days, {hours} hours"
     ),
+    "vpn_usage_short": "Open Streisand, choose “Scan QR code” or “Import QR”, scan this image, select the new profile, and press Connect.",
     "vpn_issued": (
         "VPN configuration issued\n\n"
         "Telegram ID: <code>{telegram_id}</code>\n"
         "Issued at: {issued_at}\n"
+        "Valid for: {duration_days} days\n"
         "Inbound ID: {inbound_id}\n"
-        "Client ID: <code>{client_id}</code>"
+        "Client ID: <code>{client_id}</code>\n"
+        "Expires at: {expires_at}"
     ),
     "admin_access_denied": "Administrator access is required.",
     "admin_system": (
@@ -78,6 +104,13 @@ MESSAGES = {
         "Uptime: {uptime}\n"
         "Memory: {memory_used} / {memory_total} MB ({memory_percent}%)\n"
         "Disk: {disk_used} / {disk_total} GB, free {disk_free} GB ({disk_percent}% used)"
+    ),
+    "admin_system_compact": (
+        "⚙️ <b>System Information</b>\n\n"
+        "Uptime: {uptime}\n"
+        "CPU Usage: {cpu_percent}%\n"
+        "Memory Usage: {memory_percent}% (Bot RSS: {bot_rss_mb} MB)\n"
+        "Disk Space: {disk_percent}% used ({disk_path})"
     ),
     "admin_users_empty": "No registered users.",
     "admin_users_title": "Registered users: {count}",
@@ -101,5 +134,14 @@ MESSAGES = {
         "Active VPN entries: {active_vpn}\n"
         "Total /start visits: {total_visits}\n"
         "Visits today: {visits_today}"
+    ),
+    "moderator_stats": (
+        "Moderator statistics:\n"
+        "Registered users today: {registered_today}\n"
+        "Registered users total: {total_users}\n"
+        "QR codes issued today: {qr_today}\n"
+        "QR codes issued total: {total_qr}\n"
+        "Active QR codes: {active_qr}\n"
+        "Expired QR codes: {expired_qr}"
     ),
 }

@@ -1,13 +1,21 @@
 from aiogram import F, Router
 import logging
+from html import escape
 from datetime import datetime, timedelta, timezone
 import aiohttp
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.filters import StateFilter
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BufferedInputFile, Message
 
 from bot.keyboards.main import (
+    admin_command_keyboard,
+    admin_user_keyboard,
     command_keyboard,
     language_keyboard,
+    moderator_command_keyboard,
+    moderator_user_keyboard,
     privileged_command_keyboard,
     role_keyboard,
 )
@@ -33,6 +41,10 @@ router = Router()
 logger = logging.getLogger(__name__)
 
 
+class AdminMessageStates(StatesGroup):
+    waiting = State()
+
+
 def _registered_language(
     user_repository: UserRepository,
     telegram_id: int,
@@ -41,11 +53,55 @@ def _registered_language(
     return user["language"] if user and user["language"] else "en"
 
 
+def _ensure_registered(
+    message: Message,
+    user_repository: UserRepository,
+) -> dict:
+    user = user_repository.get(message.from_user.id)
+    if user:
+        return user
+
+    language_code = (message.from_user.language_code or "").lower()
+    if language_code.startswith("ru"):
+        language = "ru"
+    elif language_code.startswith("ba"):
+        language = "ba"
+    else:
+        language = "en"
+    registered_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return user_repository.save(
+        telegram_id=message.from_user.id,
+        first_name=message.from_user.first_name,
+        last_name=message.from_user.last_name,
+        username=message.from_user.username,
+        registered_at=registered_at,
+        language=language,
+    )
+
+
+def _vpn_registration_expiry(registration: dict) -> datetime | None:
+    try:
+        if registration.get("expires_at"):
+            return datetime.strptime(
+                registration["expires_at"],
+                "%Y-%m-%d %H:%M:%S UTC",
+            ).replace(tzinfo=timezone.utc)
+        issued_at = datetime.strptime(
+            registration["issued_at"],
+            "%Y-%m-%d %H:%M:%S UTC",
+        ).replace(tzinfo=timezone.utc)
+        return issued_at + timedelta(days=settings.vpn_duration_days)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 @router.message(CommandStart())
 async def handle_start(
     message: Message,
     user_repository: UserRepository,
+    state: FSMContext,
 ) -> None:
+    await state.clear()
     visited_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     user_repository.record_visit(
         telegram_id=message.from_user.id,
@@ -55,7 +111,8 @@ async def handle_start(
         visited_at=visited_at,
     )
 
-    user = user_repository.get(message.from_user.id)
+    existing_user = user_repository.get(message.from_user.id)
+    user = existing_user
     if user:
         language = user["language"]
         if user["first_name"] and user["last_name"]:
@@ -68,32 +125,28 @@ async def handle_start(
             name = str(message.from_user.id)
 
         welcome_text = text(language, "welcome_back", name=name)
-        if (
-            settings.bot_admin_id == message.from_user.id
-            or message.from_user.id in settings.bot_moderator_ids
-        ):
+        if settings.bot_admin_id == message.from_user.id:
             welcome_text += "\n\n" + text(language, "admin_available_commands")
 
         await retry_telegram_call(
             lambda: message.answer(
                 welcome_text,
                 reply_markup=(
-                    privileged_command_keyboard(language)
-                    if (
-                        user.get("active_role") in ("admin", "moderator")
-                        and (
-                            settings.bot_admin_id == message.from_user.id
-                            or message.from_user.id in settings.bot_moderator_ids
-                        )
-                    )
+                    admin_command_keyboard(language)
+                    if user.get("active_role") == "admin"
+                    and settings.bot_admin_id == message.from_user.id
+                    else moderator_command_keyboard(language)
+                    if user.get("active_role") == "moderator"
+                    and message.from_user.id in settings.bot_moderator_ids
+                    else admin_user_keyboard(language)
+                    if settings.bot_admin_id == message.from_user.id
+                    else moderator_user_keyboard(language)
+                    if message.from_user.id in settings.bot_moderator_ids
                     else command_keyboard(language)
                 ),
             ),
         )
-        if (
-            settings.bot_admin_id == message.from_user.id
-            or message.from_user.id in settings.bot_moderator_ids
-        ):
+        if settings.bot_admin_id == message.from_user.id:
             active_role = user.get("active_role", "user")
             roles = ["user"]
             if message.from_user.id in settings.bot_moderator_ids:
@@ -106,6 +159,7 @@ async def handle_start(
             )
         return
 
+    _ensure_registered(message, user_repository)
     await message.answer(
         text("en", "language_prompt"),
         reply_markup=language_keyboard(),
@@ -117,12 +171,7 @@ async def handle_register(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
-    user = user_repository.get(message.from_user.id)
-    if user is None:
-        language_code = message.from_user.language_code or ""
-        language = "ru" if language_code.startswith("ru") else "en"
-        await message.answer(text(language, "choose_language_first"))
-        return
+    user = _ensure_registered(message, user_repository)
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     xui = XUIService(
@@ -168,9 +217,13 @@ async def handle_register(
             "vpn_issued",
             telegram_id=saved["telegram_id"],
             issued_at=saved["issued_at"],
+            duration_days=settings.vpn_duration_days,
             inbound_id=saved["xui_inbound_id"],
             client_id=saved["xui_client_id"],
-        ),
+            expires_at=saved["expires_at"],
+        )
+        + "\n\n"
+        + text(user["language"], "vpn_usage_short"),
     )
 
 
@@ -179,12 +232,7 @@ async def handle_status(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
-    user = user_repository.get(message.from_user.id)
-    if user is None:
-        language_code = message.from_user.language_code or ""
-        language = "ru" if language_code.startswith("ru") else "en"
-        await message.answer(text(language, "choose_language_first"))
-        return
+    user = _ensure_registered(message, user_repository)
 
     registration = user_repository.latest_vpn_registration(message.from_user.id)
     if registration is None:
@@ -229,35 +277,161 @@ async def handle_status(
     )
 
 
-@router.message(F.text)
-async def handle_text_menu(
+@router.message(StateFilter(AdminMessageStates.waiting), F.text)
+async def handle_admin_message(
     message: Message,
     user_repository: UserRepository,
+    state: FSMContext,
 ) -> None:
     user = user_repository.get(message.from_user.id)
     language = user["language"] if user else "en"
 
-    if message.text == text(language, "command_help"):
-        await message.answer(text(language, "vpn_help"))
+    if message.text and message.text.strip() == "/start":
+        await state.clear()
+        await handle_start(message, user_repository, state)
+        return
+
+    text_value = (message.text or "").strip()
+    if not text_value or len(text_value) > 4000:
+        await message.answer(text(language, "admin_message_invalid"))
+        return
+
+    if user is None:
+        await state.clear()
+        await message.answer(text(language, "choose_language_first"))
+        return
+
+    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    try:
+        saved = user_repository.save_support_message(
+            telegram_id=message.from_user.id,
+            first_name=message.from_user.first_name,
+            last_name=message.from_user.last_name,
+            username=message.from_user.username,
+            message=text_value,
+            created_at=created_at,
+        )
+    except ValueError:
+        await message.answer(text(language, "admin_message_invalid"))
+        return
+
+    await state.clear()
+    await message.answer(text(language, "admin_message_saved"))
+
+    if settings.bot_admin_id is not None:
+        name_parts = [
+            escape(part)
+            for part in (saved["first_name"], saved["last_name"])
+            if part
+        ]
+        name = " ".join(name_parts)
+        if not name:
+            name = f"@{escape(saved['username'])}" if saved["username"] else str(saved["telegram_id"])
+        username = f"@{escape(saved['username'])}" if saved["username"] else text(language, "not_specified")
+        await retry_telegram_call(
+            lambda: message.bot.send_message(
+                chat_id=settings.bot_admin_id,
+                text=text(
+                    language,
+                    "admin_message_notification",
+                    name=name,
+                    telegram_id=saved["telegram_id"],
+                    username=username,
+                    created_at=saved["created_at"],
+                    message=escape(saved["message"]),
+                ),
+            )
+        )
+
+
+@router.message(F.text)
+async def handle_text_menu(
+    message: Message,
+    user_repository: UserRepository,
+    state: FSMContext,
+) -> None:
+    user = _ensure_registered(message, user_repository)
+    language = user["language"] if user else "en"
+
+    if message.text == text(language, "command_language"):
+        await message.answer(
+            text(language, "language_prompt"),
+            reply_markup=language_keyboard(),
+        )
+        return
+
+    if message.text == text(language, "command_donate"):
+        if user is None:
+            await message.answer(text(language, "choose_language_first"))
+            return
+        from bot.keyboards.main import donate_keyboard
+        await message.answer(
+            text(language, "donate_description"),
+            reply_markup=donate_keyboard(language),
+        )
+        return
+
+    if message.text == text(language, "command_admin_message"):
+        if user is None:
+            await message.answer(text(language, "choose_language_first"))
+            return
+        await state.set_state(AdminMessageStates.waiting)
+        await message.answer(
+            text(language, "admin_message_prompt")
+            + "\n"
+            + text(language, "admin_message_cancel_hint")
+        )
         return
 
     if message.text == text(language, "command_qr"):
         if user is None:
-            await message.answer(text(language, "choose_language_first"))
-            return
+            user = _ensure_registered(message, user_repository)
+            language = user["language"]
         registration = user_repository.latest_vpn_registration(message.from_user.id)
         if registration and registration["qr_image_path"]:
-            try:
-                with open(registration["qr_image_path"], "rb") as qr_file:
-                    image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
-                await message.answer_photo(photo=image)
+            expires_at = _vpn_registration_expiry(registration)
+            if expires_at is not None and expires_at > datetime.now(timezone.utc):
+                try:
+                    with open(registration["qr_image_path"], "rb") as qr_file:
+                        image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+                    await message.answer_photo(
+                        photo=image,
+                        caption=text(
+                            language,
+                            "vpn_status",
+                            expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
+                            days=int((expires_at - datetime.now(timezone.utc)).total_seconds() // 86400),
+                            hours=int(
+                                ((expires_at - datetime.now(timezone.utc)).total_seconds() % 86400)
+                                // 3600
+                            ),
+                        ),
+                    )
+                    return
+                except FileNotFoundError:
+                    pass
+            else:
+                await message.answer(
+                    text(
+                        language,
+                        "vpn_qr_expired",
+                    )
+                )
                 return
-            except FileNotFoundError:
-                pass
         await handle_register(message, user_repository)
         return
 
     active_role = user.get("active_role", "user") if user else "user"
+    if (
+        message.text == text(language, "moderator_stats_button")
+        and active_role in ("moderator", "admin")
+        and (
+            message.from_user.id in settings.bot_moderator_ids
+            or settings.bot_admin_id == message.from_user.id
+        )
+    ):
+        await handle_moderator_stats(message, user_repository)
+        return
     if is_privileged(message) and active_role in ("admin", "moderator"):
         if message.text == text(language, "command_system"):
             if active_role == "admin":
@@ -301,11 +475,20 @@ async def handle_text_menu(
                 role=text(language, f"role_{role}"),
             ),
             reply_markup=(
-                privileged_command_keyboard(language)
-                if role in ("admin", "moderator")
+                admin_command_keyboard(language)
+                if role == "admin"
+                else moderator_command_keyboard(language)
+                if role == "moderator"
+                else admin_user_keyboard(language)
+                if message.from_user.id == settings.bot_admin_id
+                else moderator_user_keyboard(language)
+                if message.from_user.id in settings.bot_moderator_ids
                 else command_keyboard(language)
             ),
         )
+        return
+
+    await message.answer(text(language, "invalid_command"))
 
 
 @router.message(F.text.startswith("/"))
@@ -313,8 +496,15 @@ async def handle_unknown_command(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
-    language = _registered_language(
-        user_repository,
-        message.from_user.id,
-    )
+    user = _ensure_registered(message, user_repository)
+    language = user["language"]
     await message.answer(text(language, "invalid_command"))
+
+
+@router.message()
+async def handle_any_first_message(
+    message: Message,
+    user_repository: UserRepository,
+) -> None:
+    user = _ensure_registered(message, user_repository)
+    await message.answer(text(user["language"], "invalid_command"))

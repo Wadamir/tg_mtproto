@@ -44,8 +44,8 @@ def language_flag(language: str) -> str:
     return messages.get("language_flag", "")
 
 
-def text(language: str | None, key: str, **values) -> str:
-    messages = TRANSLATIONS.get(language or "en", TRANSLATIONS["en"])
+def text(locale: str | None, key: str, **values) -> str:
+    messages = TRANSLATIONS.get(locale or "en", TRANSLATIONS["en"])
     template = messages.get(key)
     if template is None:
         template = TRANSLATIONS["en"][key]

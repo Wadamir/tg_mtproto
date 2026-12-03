@@ -53,38 +53,21 @@ async def handle_admin_system(
         await message.answer(text("en", "admin_access_denied"))
         return
 
+    user = user_repository.get(message.from_user.id)
+    language = user["language"] if user else "en"
     metrics = await asyncio.to_thread(collect_system_metrics)
     memory = metrics["memory"]
     disk = metrics["disk"]
-    cpu_1_min = metrics["cpu_1_min"]
-    cpu_1_hour = metrics["cpu_1_hour"]
-    cpu_24_hours = metrics["cpu_24_hours"]
-    total_load = max(cpu_1_min, cpu_1_hour, cpu_24_hours)
-    cpu_count = max(metrics["cpu_count"], 1)
-    if total_load < cpu_count * 0.7:
-        load_indicator = "🟢"
-    elif total_load < cpu_count:
-        load_indicator = "🟡"
-    else:
-        load_indicator = "🔴"
     await message.answer(
         text(
-            "ru",
-            "admin_system",
-            load_indicator=load_indicator,
+            language,
+            "admin_system_compact",
             cpu_percent=metrics["cpu_percent"],
-            cpu_count=metrics["cpu_count"],
-            cpu_1_min=cpu_1_min,
-            cpu_1_hour=cpu_1_hour,
-            cpu_24_hours=cpu_24_hours,
             uptime=metrics["uptime"],
-            memory_used=memory["used_mb"],
-            memory_total=memory["total_mb"],
             memory_percent=memory["percent"],
-            disk_used=disk["used_gb"],
-            disk_total=disk["total_gb"],
-            disk_free=disk["free_gb"],
+            bot_rss_mb=metrics["bot_rss_mb"],
             disk_percent=disk["percent"],
+            disk_path=metrics["disk_path"],
         )
     )
 

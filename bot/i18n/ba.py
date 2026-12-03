@@ -14,7 +14,7 @@ MESSAGES = {
     "not_specified": "Күрсәтелмәгән",
     "choose_language_first": "/start командаһы менән телде һайлағыҙ.",
     "vpn_register_error": "VPN-ды теркәп булманы. Һуңынан тағы ҡабатлап ҡарағыҙ.",
-    "invalid_command": "Көҙләнгән команда.",
+    "invalid_command": "Аңланманы, дөрөҫ команданы ебәрегеҙ.",
     "invalid_language": "Көҙләнгән тел.",
     "available_commands": (
         "Командалар:\n"
@@ -25,6 +25,27 @@ MESSAGES = {
     "command_status": "⏳ /status",
     "command_help": "📖 Ярҙам",
     "command_qr": "🔲 QR",
+    "command_language": "🌐 Тел",
+    "command_donate": "⭐ Ярҙам итеү",
+    "command_admin_message": "✉️ Админға яҙырға",
+    "donate_title": "Проектты ярҙамлау",
+    "donate_description": "Ярҙам сумманы һайлағыҙ.",
+    "donate_10_stars": "⭐ 10",
+    "donate_100_stars": "⭐ 100",
+    "donate_300_stars": "⭐ 300",
+    "donate_500_stars": "⭐ 500",
+    "admin_message_prompt": "Администраторға йүнәлтелгән хәбәрегеҙҙе ебәрегеҙ.",
+    "admin_message_cancel_hint": "Дауам итеү өсөн /start ебәрегеҙ.",
+    "admin_message_saved": "Хәбәрегеҙ һаҡланды һәм администраторға ебәрелде.",
+    "admin_message_invalid": "Хәбәр 1-ҙән 4000 символға тиклем булырға тейеш.",
+    "admin_message_notification": (
+        "Яңы ярҙам хәбәре\n"
+        "Кемдән: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "Ваҡыт: {created_at}\n\n"
+        "{message}"
+    ),
+    "donation_saved": "Рәхмәт! {stars} Stars ярҙамы һаҡланды.",
     "vpn_help": (
         "Streisand-ты нисек тоташырға:\n\n"
         "1. Ҡушымтаны ҡуйығыҙ:\n"
@@ -53,23 +74,28 @@ MESSAGES = {
     "role_admin": "👑 Администратор",
     "role_changed": "Режим үҙгәрҙе: {role}",
     "role_switch_title": "🔄 Режимды үҙгәртеү:",
+    "moderator_stats_button": "📊 Статистика",
     "mode_buttons_title": "Һайланды төймәләр:",
     "command_system": "🖥 /system",
     "command_users": "👥 /users",
     "command_stats": "📊 /stats",
     "vpn_status_none": "Һеҙ әлегә VPN конфигурацияһын алмайһығыҙ.",
     "vpn_status_expired": "{issued_at} сығымында бирелгән VPN конфигурацияһы иҫке төшкән.",
+    "vpn_qr_expired": "Ғәфү итегеҙ, QR-кодығыҙҙың ваҡыты үткән.",
     "vpn_status": (
         "VPN конфигурацияһы әүҙем.\n"
         "Вақыты бөтөү: {expires_at}\n"
         "Ҡалған: {days} көн, {hours} сәғәт"
     ),
+    "vpn_usage_short": "Streisand-ты асығыҙ, «QR-кодты сканлау» йәки «QR импорт» һайлағыҙ, һүрәтте сканлағыҙ, яңы профилде һайлағыҙ һәм «Тоташтырыу» төймәһенә баҫығыҙ.",
     "vpn_issued": (
         "VPN конфигурацияһы бирелде\n\n"
         "Telegram ID: <code>{telegram_id}</code>\n"
         "Бирелгәс: {issued_at}\n"
+        "Ваҡыты: {duration_days} көн\n"
         "Inbound ID: {inbound_id}\n"
-        "Client ID: <code>{client_id}</code>"
+        "Client ID: <code>{client_id}</code>\n"
+        "Ваҡыты бөтөү: {expires_at}"
     ),
     "admin_access_denied": "Бөҙәре команда өсөн администратор хоҡуғы кәрәк.",
     "admin_system": (
@@ -79,6 +105,13 @@ MESSAGES = {
         "Эшләү ваҡыты: {uptime}\n"
         "Хәтер: {memory_used} / {memory_total} МБ ({memory_percent}%)\n"
         "Диск: {disk_used} / {disk_total} ГБ, буш {disk_free} ГБ ({disk_percent}% тулған)"
+    ),
+    "admin_system_compact": (
+        "⚙️ <b>Система мәғлүмәте</b>\n\n"
+        "Эшләү ваҡыты: {uptime}\n"
+        "CPU ҡулланыу: {cpu_percent}%\n"
+        "Хәтер ҡулланыу: {memory_percent}% (Bot RSS: {bot_rss_mb} МБ)\n"
+        "Диск: {disk_percent}% тулған ({disk_path})"
     ),
     "admin_users_empty": "Теркәлгән ҡулланыусылар юҡ.",
     "admin_users_title": "Теркәлгән ҡулланыусылар: {count}",
@@ -102,5 +135,14 @@ MESSAGES = {
         "Әүҙем VPN биреүҙәре: {active_vpn}\n"
         "Барлыҡ /start инү: {total_visits}\n"
         "Бөгөн инеү: {visits_today}"
+    ),
+    "moderator_stats": (
+        "Модератор статистикаһы:\n"
+        "Бөгөн теркәлгән ҡулланыусылар: {registered_today}\n"
+        "Барыһы теркәлгән ҡулланыусылар: {total_users}\n"
+        "Бөгөн бирелгән QR-кодтар: {qr_today}\n"
+        "Барыһы бирелгән QR-кодтар: {total_qr}\n"
+        "Әүҙем QR-кодтар: {active_qr}\n"
+        "Ваҡыты үткән QR-кодтар: {expired_qr}"
     ),
 }

@@ -24,8 +24,83 @@ def command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text=text(language, "command_help")),
+                KeyboardButton(text=text(language, "command_language")),
                 KeyboardButton(text=text(language, "command_qr")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_donate")),
+                KeyboardButton(text=text(language, "command_admin_message")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
+def moderator_user_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=text(language, "command_language")),
+                KeyboardButton(text=text(language, "command_qr")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_donate")),
+                KeyboardButton(text=text(language, "command_admin_message")),
+            ],
+            [
+                KeyboardButton(text=text(language, "role_moderator")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
+def moderator_command_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=text(language, "moderator_stats_button")),
+            ],
+            [
+                KeyboardButton(text=text(language, "role_user")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
+def admin_user_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=text(language, "command_language")),
+                KeyboardButton(text=text(language, "command_qr")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_donate")),
+                KeyboardButton(text=text(language, "command_admin_message")),
+            ],
+            [
+                KeyboardButton(text=text(language, "role_admin")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
+def admin_command_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=text(language, "moderator_stats_button")),
+                KeyboardButton(text=text(language, "command_system")),
+            ],
+            [
+                KeyboardButton(text=text(language, "role_user")),
             ],
         ],
         resize_keyboard=True,
@@ -49,12 +124,33 @@ def role_keyboard(
     )
 
 
+def donate_keyboard(language: str) -> InlineKeyboardMarkup:
+    amounts = (10, 100, 300, 500)
+    buttons = [
+        InlineKeyboardButton(
+            text=text(language, f"donate_{amount}_stars"),
+            callback_data=f"donate_{amount}_stars",
+        )
+        for amount in amounts
+    ]
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            buttons[:2],
+            buttons[2:],
+        ]
+    )
+
+
 def privileged_command_keyboard(language: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text=text(language, "command_help")),
+                KeyboardButton(text=text(language, "command_language")),
                 KeyboardButton(text=text(language, "command_qr")),
+            ],
+            [
+                KeyboardButton(text=text(language, "command_donate")),
+                KeyboardButton(text=text(language, "command_admin_message")),
             ],
             [
                 KeyboardButton(text=text(language, "command_system")),

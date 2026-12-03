@@ -121,8 +121,44 @@ class Database:
             )
             connection.execute(
                 """
+                CREATE TABLE IF NOT EXISTS support_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    first_name TEXT,
+                    last_name TEXT,
+                    username TEXT,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS donations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    stars INTEGER NOT NULL,
+                    telegram_payment_charge_id TEXT NOT NULL UNIQUE,
+                    provider_payment_charge_id TEXT NOT NULL DEFAULT '',
+                    currency TEXT NOT NULL,
+                    total_amount INTEGER NOT NULL,
+                    invoice_payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
+                )
+                """
+            )
+            connection.execute(
+                """
                 CREATE INDEX IF NOT EXISTS idx_vpn_registrations_telegram_id
                 ON vpn_registrations(telegram_id)
+                """
+            )
+            connection.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_support_messages_telegram_id
+                ON support_messages(telegram_id)
                 """
             )
 
@@ -211,4 +247,84 @@ class Database:
                 (cursor.lastrowid,),
             ).fetchone()
 
+        return dict(row)
+
+    def save_support_message(
+        self,
+        telegram_id: int,
+        first_name: str | None,
+        last_name: str | None,
+        username: str | None,
+        message: str,
+        created_at: str,
+    ) -> dict:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO support_messages (
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                    message,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                    message,
+                    created_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM support_messages WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row)
+
+    def save_donation(
+        self,
+        telegram_id: int,
+        stars: int,
+        telegram_payment_charge_id: str,
+        provider_payment_charge_id: str,
+        currency: str,
+        total_amount: int,
+        invoice_payload: str,
+        created_at: str,
+    ) -> dict | None:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO donations (
+                    telegram_id,
+                    stars,
+                    telegram_payment_charge_id,
+                    provider_payment_charge_id,
+                    currency,
+                    total_amount,
+                    invoice_payload,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    stars,
+                    telegram_payment_charge_id,
+                    provider_payment_charge_id,
+                    currency,
+                    total_amount,
+                    invoice_payload,
+                    created_at,
+                ),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM donations WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
         return dict(row)
