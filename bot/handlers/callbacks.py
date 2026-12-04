@@ -496,7 +496,14 @@ async def handle_vpn_extension_admin(
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return
 
-    request = user_repository.get_extension_request(request_id)
+    if request_type == "reissue":
+        request = user_repository.get_reissue_request(request_id)
+        notification_key = "vpn_reissue_notification"
+        admin_keyboard = vpn_reissue_admin_keyboard(request_id)
+    else:
+        request = user_repository.get_extension_request(request_id)
+        notification_key = "vpn_extension_notification"
+        admin_keyboard = vpn_extension_admin_keyboard(request_id)
     if request is None or request["status"] != "pending":
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
@@ -711,12 +718,20 @@ async def handle_vpn_open_request(
         await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
         return
     try:
-        request_id = int(callback.data.split(":", 1)[1])
+        _, request_type, request_id_text = callback.data.split(":", 2)
+        request_id = int(request_id_text)
     except (AttributeError, ValueError, IndexError):
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return
 
-    request = user_repository.get_extension_request(request_id)
+    if request_type == "reissue":
+        request = user_repository.get_reissue_request(request_id)
+        notification_key = "vpn_reissue_notification"
+        admin_keyboard = vpn_reissue_admin_keyboard(request_id)
+    else:
+        request = user_repository.get_extension_request(request_id)
+        notification_key = "vpn_extension_notification"
+        admin_keyboard = vpn_extension_admin_keyboard(request_id)
     if request is None or request["status"] != "pending":
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
@@ -782,14 +797,14 @@ async def handle_vpn_open_request(
     await callback.message.answer(
         text(
             "ru",
-            "vpn_extension_notification",
+            notification_key,
             name=escape(name),
             telegram_id=request["telegram_id"],
             username=username,
             remaining=remaining,
             requested_at=request["requested_at"],
         ),
-        reply_markup=vpn_extension_admin_keyboard(request_id),
+        reply_markup=admin_keyboard,
     )
     await callback.answer()
 

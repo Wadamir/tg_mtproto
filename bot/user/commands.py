@@ -740,16 +740,18 @@ async def handle_text_menu(
         message.text == text(language, "admin_extension_requests")
         and active_role == "admin"
     ):
-        requests = user_repository.pending_extension_requests()
+        requests = user_repository.pending_extension_and_reissue_requests()
         if not requests:
             await message.answer(text(language, "admin_extension_requests_empty"))
             return
 
         xui = _vpn_xui_service()
-        lines = ["Нерешённые запросы на продление:"]
-        request_ids = []
+        lines = ["Нерешённые запросы на продление / перевыпуск:"]
+        request_buttons = []
         for request in requests:
-            request_ids.append(request["id"])
+            request_type = request["request_type"]
+            emoji = "🟦" if request_type == "extension" else "🟨"
+            request_buttons.append((request_type, request["id"]))
             name = " ".join(
                 part
                 for part in (request.get("first_name"), request.get("last_name"))
@@ -781,14 +783,14 @@ async def handle_text_menu(
                 remaining = "не удалось получить"
 
             lines.append(
-                f"#{request['id']} | TG: <code>{request['telegram_id']}</code> | "
+                f"{emoji} #{request['id']} | TG: <code>{request['telegram_id']}</code> | "
                 f"{escape(name)} | отправлен: {request['requested_at']} | "
                 f"осталось: {remaining}"
             )
 
         await message.answer(
             "\n".join(lines),
-            reply_markup=vpn_extension_requests_keyboard(request_ids),
+            reply_markup=vpn_extension_requests_keyboard(request_buttons),
         )
         return
 

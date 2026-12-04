@@ -239,16 +239,23 @@ def vpn_recreate_keyboard(language: str) -> InlineKeyboardMarkup:
     )
 
 
-def vpn_extension_requests_keyboard(request_ids: list[int]) -> InlineKeyboardMarkup:
+def vpn_extension_requests_keyboard(
+    request_buttons: list[tuple[str, int]],
+) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=f"Открыть #{request_id}",
-                    callback_data=f"vpn_open_request:{request_id}",
+                    text=(
+                        f"{'Продление' if request_type == 'extension' else 'Перевыпуск'} "
+                        f"#{request_id}"
+                    ),
+                    callback_data=(
+                        f"vpn_open_request:{request_type}:{request_id}"
+                    ),
                 )
             ]
-            for request_id in request_ids
+            for request_type, request_id in request_buttons
         ]
     )
 

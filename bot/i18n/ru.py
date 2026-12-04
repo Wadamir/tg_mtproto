@@ -182,8 +182,8 @@ MESSAGES = {
     ),
     "admin_users_empty": "Зарегистрированных пользователей нет.",
     "admin_users_title": "Зарегистрированные пользователи: {count}",
-    "admin_extension_requests": "Запросы на продление",
-    "admin_extension_requests_empty": "Нерешённых запросов на продление нет.",
+    "admin_extension_requests": "Запросы на продление / перевыпуск",
+    "admin_extension_requests_empty": "Нерешённых запросов на продление и перевыпуск нет.",
     "admin_vpn_expired": "истек",
     "admin_vpn_remaining": "ещё {days} дн. {hours} ч. {minutes} мин.",
     "admin_user_row": (
