@@ -71,11 +71,12 @@ class TelegramAdminLogHandler(logging.Handler):
             raw_text = raw_text[:raw_limit - 20] + "\n… [truncated]"
 
         emoji = "🚨" if record.levelno >= logging.ERROR else "⚠️"
+        raw_message = raw_text.split("\n\n", 1)[-1]
         text = (
             f"{emoji} <b>{escape(record.levelname)}</b> "
             f"in <code>{escape(record.name)}</code>\n"
             f"📍 <code>{escape(record.filename)}:{record.lineno}</code>\n\n"
-            f"<pre>{escape(raw_text.split('\n\n', 1)[-1])}</pre>"
+            f"<pre>{escape(raw_message)}</pre>"
         )
         if len(text) > self.max_length:
             text = text[:self.max_length]
