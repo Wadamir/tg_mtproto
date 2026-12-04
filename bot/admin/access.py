@@ -19,12 +19,18 @@ def is_privileged_id(telegram_id: int) -> bool:
 
 
 def is_admin_message(message: Message) -> bool:
+    if message.from_user is None:
+        return False
     return is_admin_id(message.from_user.id)
 
 
 def is_moderator_message(message: Message) -> bool:
+    if message.from_user is None:
+        return False
     return is_moderator_id(message.from_user.id)
 
 
 def is_privileged(message: Message) -> bool:
+    if message.from_user is None:
+        return False
     return is_privileged_id(message.from_user.id)
