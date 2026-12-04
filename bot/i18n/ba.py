@@ -82,7 +82,7 @@ MESSAGES = {
     "vpn_status": (
         "VPN конфигурацияһы әүҙем.\n"
         "Вақыты бөтөү: {expires_at}\n"
-        "Ҡалған: {days} көн, {hours} сәғәт"
+        "Ҡалған: {days} көн, {hours} сәғәт, {minutes} минут"
     ),
     "vpn_status_long": (
         "VPN конфигурацияһы әүҙем.\n"
@@ -137,7 +137,7 @@ MESSAGES = {
     "admin_extension_requests": "Оҙайтыу һоратыуҙары",
     "admin_extension_requests_empty": "Сиҙелмәгән оҙайтыу һоратыуҙары юҡ.",
     "admin_vpn_expired": "ваҡыты бөткән",
-    "admin_vpn_remaining": "тағы {days} көн {hours} сәғәт",
+    "admin_vpn_remaining": "тағы {days} көн {hours} сәғәт {minutes} минут",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"
         "Исем: {name}\n"

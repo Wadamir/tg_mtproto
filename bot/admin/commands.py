@@ -205,6 +205,7 @@ async def handle_admin_users(
                         "admin_vpn_remaining",
                         days=hours // 24,
                         hours=hours % 24,
+                        minutes=int((remaining.total_seconds() % 3600) // 60),
                     )
             except (TypeError, ValueError):
                 status = "—"

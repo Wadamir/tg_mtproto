@@ -81,7 +81,7 @@ MESSAGES = {
     "vpn_status": (
         "VPN configuration is active.\n"
         "Expires at: {expires_at}\n"
-        "Remaining: {days} days, {hours} hours"
+        "Remaining: {days} days, {hours} hours, {minutes} minutes"
     ),
     "vpn_status_long": (
         "VPN configuration is active.\n"
@@ -136,7 +136,7 @@ MESSAGES = {
     "admin_extension_requests": "Extension requests",
     "admin_extension_requests_empty": "There are no pending extension requests.",
     "admin_vpn_expired": "expired",
-    "admin_vpn_remaining": "{days}d {hours}h remaining",
+    "admin_vpn_remaining": "{days}d {hours}h {minutes}m remaining",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"
         "Name: {name}\n"

@@ -558,6 +558,7 @@ async def handle_text_menu(
                             expires_at=expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
                             days=int(remaining_seconds // 86400),
                             hours=int((remaining_seconds % 86400) // 3600),
+                            minutes=int((remaining_seconds % 3600) // 60),
                         )
                     if (
                         decline_available_at is not None

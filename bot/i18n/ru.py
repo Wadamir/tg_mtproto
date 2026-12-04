@@ -81,7 +81,7 @@ MESSAGES = {
     "vpn_status": (
         "Конфигурация VPN действует.\n"
         "Истекает: {expires_at}\n"
-        "Осталось: {days} дн., {hours} ч."
+        "Осталось: {days} дн., {hours} ч., {minutes} мин."
     ),
     "vpn_status_long": (
         "Конфигурация VPN действует.\n"
@@ -136,7 +136,7 @@ MESSAGES = {
     "admin_extension_requests": "Запросы на продление",
     "admin_extension_requests_empty": "Нерешённых запросов на продление нет.",
     "admin_vpn_expired": "истек",
-    "admin_vpn_remaining": "ещё {days} дн. {hours} ч.",
+    "admin_vpn_remaining": "ещё {days} дн. {hours} ч. {minutes} мин.",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"
         "Имя: {name}\n"

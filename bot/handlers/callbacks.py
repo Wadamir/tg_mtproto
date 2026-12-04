@@ -336,6 +336,7 @@ async def handle_vpn_extension_request(
             "admin_vpn_remaining",
             days=int(remaining_seconds // 86400),
             hours=int((remaining_seconds % 86400) // 3600),
+            minutes=int((remaining_seconds % 3600) // 60),
         )
     )
     if settings.bot_admin_id is not None:
