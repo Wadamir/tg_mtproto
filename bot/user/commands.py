@@ -560,6 +560,7 @@ async def handle_text_menu(
                             hours=int((remaining_seconds % 86400) // 3600),
                             minutes=int((remaining_seconds % 3600) // 60),
                         )
+                    caption += "\n\n/help"
                     if (
                         decline_available_at is not None
                         and decline_available_at > now
@@ -661,6 +662,7 @@ async def handle_text_menu(
                         "vpn_extension_sent",
                         requested_at=latest_extension["requested_at"],
                     )
+                caption += "\n\n/help"
                 await message.answer(caption, reply_markup=reply_markup)
                 return
         await handle_register(message, user_repository)
