@@ -34,15 +34,14 @@ from bot.moderator.commands import (
     handle_moderator_users,
 )
 from bot.repositories.user_repository import UserRepository
-from bot.services.xui import XUIServiceError
+from bot.services.report_service import ReportService
+from bot.services.xui import XUIService, XUIServiceError
 from bot.utils.telegram_retry import retry_telegram_call
 from bot.user.commands import (
     AdminMessageStates,
     _ensure_registered,
-    _report_name,
     _vpn_qr_image,
     _vpn_registration_expiry,
-    _vpn_xui_service,
     handle_register,
     handle_start,
 )
@@ -144,6 +143,7 @@ async def handle_admin_message(
 async def handle_text_menu(
     message: Message,
     user_repository: UserRepository,
+    xui_service: XUIService,
     state: FSMContext,
 ) -> None:
     if message.successful_payment is not None:
@@ -221,8 +221,7 @@ async def handle_text_menu(
             xui_lookup_failed = False
             live_payload = None
             try:
-                xui = _vpn_xui_service()
-                client = await xui.get_client_state(
+                client = await xui_service.get_client_state(
                     registration["xui_client_id"],
                     message.from_user.id,
                 )
@@ -237,7 +236,7 @@ async def handle_text_menu(
                     ).strip()
                     if email:
                         try:
-                            links = await xui.get_client_links(email)
+                            links = await xui_service.get_client_links(email)
                             if links:
                                 live_payload = links[0]
                                 user_repository.update_vpn_qr_payload(
@@ -455,56 +454,12 @@ async def handle_text_menu(
         message.text == text(language, "admin_extension_requests")
         and active_role == "admin"
     ):
-        requests = user_repository.pending_extension_and_reissue_requests()
-        if not requests:
-            await message.answer(text(language, "admin_extension_requests_empty"))
-            return
-
-        xui = _vpn_xui_service()
-        lines = ["Нерешённые запросы на продление / перевыпуск:"]
-        request_buttons = []
-        for request in requests:
-            request_type = request["request_type"]
-            emoji = "🟦" if request_type == "extension" else "🟨"
-            request_buttons.append((request_type, request["id"]))
-            name = " ".join(
-                part
-                for part in (request.get("first_name"), request.get("last_name"))
-                if part
-            )
-            if not name:
-                name = f"@{request['username']}" if request.get("username") else "—"
-
-            remaining = "не удалось получить"
-            try:
-                client = await xui.get_client_state(
-                    request["xui_client_id"],
-                    request["telegram_id"],
-                )
-                if client is not None:
-                    expiry_ms = int(client.get("expiryTime", 0) or 0)
-                    if expiry_ms > 0:
-                        expires_at = datetime.fromtimestamp(
-                            expiry_ms / 1000,
-                            timezone.utc,
-                        )
-                        delta = expires_at - datetime.now(timezone.utc)
-                        if delta.total_seconds() <= 0:
-                            remaining = "истек"
-                        else:
-                            hours = int(delta.total_seconds() // 3600)
-                            remaining = f"{hours // 24} дн. {hours % 24} ч."
-            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
-                remaining = "не удалось получить"
-
-            lines.append(
-                f"{emoji} #{request['id']} | TG: <code>{request['telegram_id']}</code> | "
-                f"{escape(name)} | отправлен: {request['requested_at']} | "
-                f"осталось: {remaining}"
-            )
-
+        report_service = ReportService(user_repository, xui_service)
+        report, request_buttons = await report_service.get_pending_requests_report(
+            language,
+        )
         await message.answer(
-            "\n".join(lines),
+            report,
             reply_markup=vpn_extension_requests_keyboard(request_buttons),
         )
         return
@@ -513,109 +468,18 @@ async def handle_text_menu(
         message.text == text(language, "stats_users_button")
         and active_role in ("moderator", "admin")
     ):
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        stats = user_repository.user_stats(now)
-        if active_role == "admin":
-            names = []
-            for row in stats["today_users"]:
-                name = " ".join(
-                    part
-                    for part in (row.get("first_name"), row.get("last_name"))
-                    if part
-                )
-                if not name and row.get("username"):
-                    name = f"@{row['username']}"
-                if not name:
-                    name = str(row["telegram_id"])
-                names.append(escape(name))
-            today_users = ", ".join(names) if names else text(language, "stats_users_today_empty")
-            await message.answer(
-                text(
-                    language,
-                    "stats_users_admin",
-                    total_users=stats["total_users"],
-                    new_users_today=stats["new_users_today"],
-                    today_users=today_users,
-                    total_qr=stats["total_qr"],
-                    qr_today=stats["qr_today"],
-                )
-            )
-        else:
-            await message.answer(
-                text(
-                    language,
-                    "stats_users",
-                    total_users=stats["total_users"],
-                    new_users_today=stats["new_users_today"],
-                    active_users_today=stats["active_users_today"],
-                )
-            )
+        report_service = ReportService(user_repository, xui_service)
+        await message.answer(
+            report_service.get_user_report(language, active_role)
+        )
         return
 
     if (
         message.text == text(language, "stats_donations_button")
         and active_role in ("moderator", "admin")
     ):
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        stats = user_repository.donation_stats(now)
-        all_lines = [
-            text(
-                language,
-                "stats_donor_line",
-                name=_report_name(row),
-                count=row["donation_count"],
-                stars=row["stars"],
-            )
-            for row in stats["all_donors"]
-        ]
-        today_lines = [
-            text(
-                language,
-                "stats_donor_line",
-                name=_report_name(row),
-                count=row["donation_count"],
-                stars=row["stars"],
-            )
-            for row in stats["today_donors"]
-        ]
-        recent_lines = []
-        for row in stats["recent_donations"]:
-            name = " ".join(
-                part
-                for part in (row.get("first_name"), row.get("last_name"))
-                if part
-            )
-            if not name and row.get("username"):
-                name = f"@{row['username']}"
-            if not name:
-                name = str(row["telegram_id"])
-            recent_lines.append(
-                f"{escape(name)} (TG: <code>{row['telegram_id']}</code>) — "
-                f"{row['stars']} Stars — {row['created_at']}"
-            )
-        donors_parts = []
-        if all_lines:
-            donors_parts.append(text(language, "stats_donors_all_title"))
-            donors_parts.extend(all_lines)
-        else:
-            donors_parts.append(text(language, "stats_donors_empty"))
-        if today_lines:
-            donors_parts.append("\n" + text(language, "stats_donors_today_title"))
-            donors_parts.extend(today_lines)
-        if recent_lines:
-            donors_parts.append("\nПоследние пожертвования:")
-            donors_parts.extend(recent_lines)
-        await message.answer(
-            text(
-                language,
-                "stats_donations",
-                total_count=stats["total_count"],
-                total_stars=stats["total_stars"],
-                today_count=stats["today_count"],
-                today_stars=stats["today_stars"],
-                donors="\n".join(donors_parts),
-            )
-        )
+        report_service = ReportService(user_repository, xui_service)
+        await message.answer(report_service.get_donation_report(language))
         return
 
     if (
@@ -625,30 +489,8 @@ async def handle_text_menu(
         if active_role == "admin":
             await handle_admin_stats(message, user_repository, "admin")
         else:
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-            stats = user_repository.expiring_qr_stats(now, 24)
-            expiring_lines = [
-                text(
-                    language,
-                    "stats_expiring_line",
-                    name=_report_name(row),
-                    expires_at=row["expires_at"],
-                )
-                for row in stats["expiring"]
-            ]
-            expiring_text = "\n".join(expiring_lines)
-            if not expiring_text:
-                expiring_text = text(language, "stats_expiring_empty")
-            await message.answer(
-                text(
-                    language,
-                    "stats_3xui_moderator",
-                    total_qr=stats["total_qr"],
-                    qr_today=stats["qr_today"],
-                    expiring_count=len(stats["expiring"]),
-                    expiring=expiring_text,
-                )
-            )
+            report_service = ReportService(user_repository, xui_service)
+            await message.answer(report_service.get_expiring_report(language))
         return
 
     if (
