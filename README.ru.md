@@ -249,7 +249,6 @@ XUI_ACCESS_URL=https://panel.example.com:8443/your-panel-path/
 - создает bot и dispatcher;
 - проверяет соединение с 3X-UI;
 - запускает фонового воркера лимитов;
-- запускает сборщик системных метрик;
 - запускает Telegram polling;
 - удерживает сильные ссылки на фоновые задачи через `BACKGROUND_TASKS`.
 
@@ -658,13 +657,6 @@ Worker:
 - удаляет истекшие или исчерпавшие лимит;
 - сохраняет `vpn_limit_events`;
 - помечает регистрацию флагом `deleted_from_xui`.
-
-### System metrics sampler
-
-- имя task: `system-metrics-sampler`;
-- интервал: `60` секунд;
-- сбор выполняется через `asyncio.to_thread`;
-- ошибки не ломают polling.
 
 Все task-ссылки сохраняются в глобальном `set` для защиты от garbage collection.
 

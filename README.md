@@ -258,8 +258,7 @@ At startup, `main.py`:
 2. verifies 3X-UI connectivity and authentication;
 3. starts Telegram long polling;
 4. starts the client-limit worker;
-5. starts the system-metrics sampler;
-6. retains strong references to background tasks.
+5. retains strong references to background tasks.
 
 The polling loop retries on Telegram network errors.
 
