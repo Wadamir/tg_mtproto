@@ -38,13 +38,25 @@ class FakeUserRepository:
         return self.registration
 
     def handle_extension_request(self, request_id, handled_by, handled_at, status):
-        if self.request["status"] != "pending":
+        if self.request["status"] not in ("pending", "processing"):
             return None
         self.request["status"] = status
         return self.request
 
     def clear_vpn_registration(self, registration_id):
         return self.registration
+
+    def claim_extension_request(self, request_id):
+        if self.request is None or self.request["status"] != "pending":
+            return None
+        self.request["status"] = "processing"
+        return self.request
+
+    def release_extension_request(self, request_id):
+        if self.request is None or self.request["status"] != "processing":
+            return None
+        self.request["status"] = "pending"
+        return self.request
 
     def latest_vpn_registration(self, telegram_id):
         return {

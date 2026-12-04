@@ -591,6 +591,44 @@ class UserRepository:
     ) -> dict | None:
         return self.extend_vpn_registration(registration_id, expires_at)
 
+    def claim_extension_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_extension_requests
+                SET status = 'processing'
+                WHERE id = ? AND status = 'pending'
+                """,
+                (request_id,),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_extension_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def release_extension_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_extension_requests
+                SET status = 'pending',
+                    handled_at = '',
+                    handled_by = NULL
+                WHERE id = ? AND status = 'processing'
+                """,
+                (request_id,),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_extension_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def handle_extension_request(
         self,
         request_id: int,
@@ -601,13 +639,14 @@ class UserRepository:
         if status not in ("approved", "declined"):
             return None
         with self.database._connect() as connection:
+            allowed_status = "processing" if status == "approved" else "pending"
             cursor = connection.execute(
                 """
                 UPDATE vpn_extension_requests
                 SET status = ?, handled_at = ?, handled_by = ?
-                WHERE id = ? AND status = 'pending'
+                WHERE id = ? AND status = ?
                 """,
-                (status, handled_at, handled_by, request_id),
+                (status, handled_at, handled_by, request_id, allowed_status),
             )
             if cursor.rowcount == 0:
                 return None

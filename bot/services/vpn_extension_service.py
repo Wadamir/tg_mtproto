@@ -350,6 +350,9 @@ class VPNExtensionService:
         ):
             raise InvalidExtensionRequest
 
+        if self.user_repository.claim_extension_request(request_id) is None:
+            raise ExtensionRequestConflict
+
         owner = self.user_repository.get(request["telegram_id"])
         owner_comment = XUIService.build_client_comment(
             request["telegram_id"],
@@ -359,12 +362,17 @@ class VPNExtensionService:
         )
 
         now = self.clock()
-        client = await self.xui.get_client_state(
-            registration["xui_client_id"],
-            request["telegram_id"],
-        )
+        try:
+            client = await self.xui.get_client_state(
+                registration["xui_client_id"],
+                request["telegram_id"],
+            )
+        except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+            self.user_repository.release_extension_request(request_id)
+            raise
         if client is None:
             self.user_repository.clear_vpn_registration(registration["id"])
+            self.user_repository.release_extension_request(request_id)
             raise MissingVPNClient
 
         live_expiry_ms = int(client.get("expiryTime", 0) or 0)
@@ -376,21 +384,27 @@ class VPNExtensionService:
         base_expiry = live_expiry if live_expiry and live_expiry > now else now
         new_expiry = base_expiry + timedelta(hours=hours)
 
-        await self.xui.extend_client(
-            inbound_id=registration["xui_inbound_id"],
-            client_id=registration["xui_client_id"],
-            expiry_time_ms=int(new_expiry.timestamp() * 1000),
-            comment=owner_comment,
-        )
-        verification = await self.xui.get_client_state(
-            registration["xui_client_id"],
-            request["telegram_id"],
-        )
+        try:
+            await self.xui.extend_client(
+                inbound_id=registration["xui_inbound_id"],
+                client_id=registration["xui_client_id"],
+                expiry_time_ms=int(new_expiry.timestamp() * 1000),
+                comment=owner_comment,
+            )
+            verification = await self.xui.get_client_state(
+                registration["xui_client_id"],
+                request["telegram_id"],
+            )
+        except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+            self.user_repository.release_extension_request(request_id)
+            raise
         if verification is None:
+            self.user_repository.release_extension_request(request_id)
             raise XUIServiceError("3X-UI client disappeared after extension")
 
         verified_expiry_ms = int(verification.get("expiryTime", 0) or 0)
         if abs(verified_expiry_ms - int(new_expiry.timestamp() * 1000)) > 1000:
+            self.user_repository.release_extension_request(request_id)
             raise XUIServiceError("3X-UI did not persist the requested expiry")
 
         verified_expiry = datetime.fromtimestamp(
@@ -402,6 +416,7 @@ class VPNExtensionService:
             registration["id"],
             expires_at,
         ) is None:
+            self.user_repository.release_extension_request(request_id)
             raise XUIServiceError("Could not update local VPN registration")
 
         handled_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -411,6 +426,7 @@ class VPNExtensionService:
             handled_at,
             status="approved",
         ) is None:
+            self.user_repository.release_extension_request(request_id)
             raise ExtensionRequestConflict
 
         remaining = max(
