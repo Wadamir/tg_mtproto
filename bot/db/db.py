@@ -11,6 +11,9 @@ class Database:
     def initialize(self) -> None:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=NORMAL")
+            connection.execute("PRAGMA foreign_keys=ON")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS users (
@@ -213,177 +216,22 @@ class Database:
                 ON support_messages(telegram_id)
                 """
             )
-
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path)
-        connection.row_factory = sqlite3.Row
-        return connection
-
-    def save_user(
-        self,
-        telegram_id: int,
-        first_name: str | None,
-        last_name: str | None,
-        username: str | None,
-        registered_at: str,
-        language: str,
-    ) -> dict:
-        with self._connect() as connection:
             connection.execute(
                 """
-                INSERT INTO users (
-                    telegram_id,
-                    first_name,
-                    last_name,
-                    username,
-                    registered_at,
-                    language
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(telegram_id) DO UPDATE SET
-                    first_name = excluded.first_name,
-                    last_name = excluded.last_name,
-                    username = excluded.username,
-                    language = excluded.language
-                """,
-                (
-                    telegram_id,
-                    first_name,
-                    last_name,
-                    username,
-                    registered_at,
-                    language,
-                ),
-            )
-            row = connection.execute(
-                "SELECT * FROM users WHERE telegram_id = ?",
-                (telegram_id,),
-            ).fetchone()
-
-        return dict(row)
-
-    def save_vpn_registration(
-        self,
-        telegram_id: int,
-        xui_inbound_id: int,
-        xui_client_id: str,
-        qr_payload: str,
-        qr_image_path: str,
-        issued_at: str,
-        expires_at: str,
-    ) -> dict:
-        with self._connect() as connection:
-            cursor = connection.execute(
+                CREATE INDEX IF NOT EXISTS idx_vpn_extension_requests_telegram_id
+                ON vpn_extension_requests(telegram_id)
                 """
-                INSERT INTO vpn_registrations (
-                    telegram_id,
-                    xui_inbound_id,
-                    xui_client_id,
-                    qr_payload,
-                    qr_image_path,
-                    issued_at,
-                    expires_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    telegram_id,
-                    xui_inbound_id,
-                    xui_client_id,
-                    qr_payload,
-                    qr_image_path,
-                    issued_at,
-                    expires_at,
-                ),
             )
-            row = connection.execute(
-                "SELECT * FROM vpn_registrations WHERE id = ?",
-                (cursor.lastrowid,),
-            ).fetchone()
-
-        return dict(row)
-
-    def save_support_message(
-        self,
-        telegram_id: int,
-        first_name: str | None,
-        last_name: str | None,
-        username: str | None,
-        message: str,
-        created_at: str,
-    ) -> dict:
-        with self._connect() as connection:
-            cursor = connection.execute(
+            connection.execute(
                 """
-                INSERT INTO support_messages (
-                    telegram_id,
-                    first_name,
-                    last_name,
-                    username,
-                    message,
-                    created_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    telegram_id,
-                    first_name,
-                    last_name,
-                    username,
-                    message,
-                    created_at,
-                ),
-            )
-            row = connection.execute(
-                "SELECT * FROM support_messages WHERE id = ?",
-                (cursor.lastrowid,),
-            ).fetchone()
-        return dict(row)
-
-    def save_donation(
-        self,
-        telegram_id: int,
-        stars: int,
-        telegram_payment_charge_id: str,
-        provider_payment_charge_id: str,
-        currency: str,
-        total_amount: int,
-        invoice_payload: str,
-        created_at: str,
-    ) -> dict | None:
-        with self._connect() as connection:
-            cursor = connection.execute(
+                CREATE INDEX IF NOT EXISTS idx_vpn_reissue_requests_telegram_id
+                ON vpn_reissue_requests(telegram_id)
                 """
-                INSERT OR IGNORE INTO donations (
-                    telegram_id,
-                    stars,
-                    telegram_payment_charge_id,
-                    provider_payment_charge_id,
-                    currency,
-                    total_amount,
-                    invoice_payload,
-                    created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    telegram_id,
-                    stars,
-                    telegram_payment_charge_id,
-                    provider_payment_charge_id,
-                    currency,
-                    total_amount,
-                    invoice_payload,
-                    created_at,
-                ),
             )
-            if cursor.rowcount == 0:
-                row = connection.execute(
-                    """
-                    SELECT * FROM donations
-                    WHERE telegram_payment_charge_id = ?
-                    """,
-                    (telegram_payment_charge_id,),
-                ).fetchone()
-                return dict(row) if row else None
-            row = connection.execute(
-                "SELECT * FROM donations WHERE id = ?",
-                (cursor.lastrowid,),
-            ).fetchone()
-        return dict(row)
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path, timeout=30.0)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=30000")
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection

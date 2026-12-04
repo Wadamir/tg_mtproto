@@ -25,14 +25,32 @@ class UserRepository:
         registered_at: str,
         language: str,
     ) -> dict:
-        return self.database.save_user(
-            telegram_id=telegram_id,
-            first_name=first_name,
-            last_name=last_name,
-            username=username,
-            registered_at=registered_at,
-            language=language,
-        )
+        with self.database._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO users (
+                    telegram_id, first_name, last_name, username, registered_at, language
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(telegram_id) DO UPDATE SET
+                    first_name = excluded.first_name,
+                    last_name = excluded.last_name,
+                    username = excluded.username,
+                    language = excluded.language
+                """,
+                (
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                    registered_at,
+                    language,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM users WHERE telegram_id = ?",
+                (telegram_id,),
+            ).fetchone()
+        return dict(row)
 
     def get(self, telegram_id: int) -> dict | None:
         with self.database._connect() as connection:
@@ -59,15 +77,34 @@ class UserRepository:
         issued_at: str,
         expires_at: str,
     ) -> dict:
-        return self.database.save_vpn_registration(
-            telegram_id=telegram_id,
-            xui_inbound_id=xui_inbound_id,
-            xui_client_id=xui_client_id,
-            qr_payload=qr_payload,
-            qr_image_path=qr_image_path,
-            issued_at=issued_at,
-            expires_at=expires_at,
-        )
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO vpn_registrations (
+                    telegram_id,
+                    xui_inbound_id,
+                    xui_client_id,
+                    qr_payload,
+                    qr_image_path,
+                    issued_at,
+                    expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    xui_inbound_id,
+                    xui_client_id,
+                    qr_payload,
+                    qr_image_path,
+                    issued_at,
+                    expires_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row)
 
     def record_visit(
         self,
@@ -105,14 +142,27 @@ class UserRepository:
         cleaned = _clean_user_text(message)
         if not cleaned or len(cleaned) > 4000:
             raise ValueError("Support message must contain 1 to 4000 characters")
-        return self.database.save_support_message(
-            telegram_id=telegram_id,
-            first_name=_clean_user_text(first_name),
-            last_name=_clean_user_text(last_name),
-            username=_clean_user_text(username),
-            message=cleaned,
-            created_at=created_at,
-        )
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO support_messages (
+                    telegram_id, first_name, last_name, username, message, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    _clean_user_text(first_name),
+                    _clean_user_text(last_name),
+                    _clean_user_text(username),
+                    cleaned,
+                    created_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM support_messages WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row)
 
     def save_donation(
         self,
@@ -135,16 +185,45 @@ class UserRepository:
         payload = _clean_user_text(invoice_payload)
         if not payload or len(payload) > 255:
             raise ValueError("Invalid invoice payload")
-        return self.database.save_donation(
-            telegram_id=telegram_id,
-            stars=stars,
-            telegram_payment_charge_id=charge_id,
-            provider_payment_charge_id=provider_payment_charge_id or "",
-            currency=currency,
-            total_amount=total_amount,
-            invoice_payload=payload,
-            created_at=created_at,
-        )
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO donations (
+                    telegram_id,
+                    stars,
+                    telegram_payment_charge_id,
+                    provider_payment_charge_id,
+                    currency,
+                    total_amount,
+                    invoice_payload,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    telegram_id,
+                    stars,
+                    charge_id,
+                    provider_payment_charge_id or "",
+                    currency,
+                    total_amount,
+                    payload,
+                    created_at,
+                ),
+            )
+            if cursor.rowcount == 0:
+                row = connection.execute(
+                    """
+                    SELECT * FROM donations
+                    WHERE telegram_payment_charge_id = ?
+                    """,
+                    (charge_id,),
+                ).fetchone()
+                return dict(row) if row else None
+            row = connection.execute(
+                "SELECT * FROM donations WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row)
 
     def latest_vpn_registration(self, telegram_id: int) -> dict | None:
         with self.database._connect() as connection:
