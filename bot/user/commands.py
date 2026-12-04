@@ -512,29 +512,29 @@ async def handle_text_menu(
                     now = datetime.now(timezone.utc)
                     remaining_seconds = (expires_at - now).total_seconds()
                     reply_markup = None
-                    if remaining_seconds < 86400:
-                        latest_extension = user_repository.latest_extension_request(
-                            message.from_user.id
-                        )
-                        latest_extension_at = None
-                        decline_available_at = None
-                        if latest_extension:
+                    latest_extension = user_repository.latest_extension_request(
+                        message.from_user.id
+                    )
+                    latest_extension_at = None
+                    decline_available_at = None
+                    if latest_extension:
+                        try:
+                            latest_extension_at = datetime.strptime(
+                                latest_extension["requested_at"],
+                                "%Y-%m-%d %H:%M:%S UTC",
+                            ).replace(tzinfo=timezone.utc)
+                        except (KeyError, TypeError, ValueError):
+                            pass
+                        if latest_extension["status"] == "declined":
                             try:
-                                latest_extension_at = datetime.strptime(
-                                    latest_extension["requested_at"],
+                                declined_at = datetime.strptime(
+                                    latest_extension["handled_at"],
                                     "%Y-%m-%d %H:%M:%S UTC",
                                 ).replace(tzinfo=timezone.utc)
+                                decline_available_at = declined_at + timedelta(hours=24)
                             except (KeyError, TypeError, ValueError):
                                 pass
-                            if latest_extension["status"] == "declined":
-                                try:
-                                    declined_at = datetime.strptime(
-                                        latest_extension["handled_at"],
-                                        "%Y-%m-%d %H:%M:%S UTC",
-                                    ).replace(tzinfo=timezone.utc)
-                                    decline_available_at = declined_at + timedelta(hours=24)
-                                except (KeyError, TypeError, ValueError):
-                                    pass
+                    if remaining_seconds < 86400:
                         if (
                             decline_available_at is not None
                             and decline_available_at > now
