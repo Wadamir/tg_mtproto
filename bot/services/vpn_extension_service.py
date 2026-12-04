@@ -1,11 +1,13 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable
+from pathlib import Path
 
 import aiohttp
 
 from bot.repositories.user_repository import UserRepository
-from bot.services.xui import XUIService, XUIServiceError
+from bot.services.xui import XUIService, XUIServiceError, save_qr_payload
 from bot.utils.time_utils import parse_utc
 
 
@@ -157,10 +159,19 @@ class VPNExtensionService:
                 links = await self.xui.get_client_links(email)
                 if links:
                     live_payload = links[0]
-                    self.user_repository.update_vpn_qr_payload(
-                        registration["id"],
-                        live_payload,
-                    )
+                    stored_payload = registration.get("qr_payload")
+                    if live_payload != stored_payload:
+                        qr_image_path = registration.get("qr_image_path")
+                        if isinstance(qr_image_path, str) and qr_image_path:
+                            await asyncio.to_thread(
+                                save_qr_payload,
+                                live_payload,
+                                Path(qr_image_path),
+                            )
+                        self.user_repository.update_vpn_qr_payload(
+                            registration["id"],
+                            live_payload,
+                        )
             except (XUIServiceError, aiohttp.ClientError, TimeoutError):
                 pass
 

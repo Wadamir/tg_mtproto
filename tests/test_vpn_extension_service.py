@@ -50,6 +50,7 @@ class FakeUserRepository:
         return {
             **self.registration,
             "qr_image_path": "/tmp/vpn-qr.png",
+            "qr_payload": "vmess://test",
         }
 
     def update_vpn_qr_payload(self, registration_id, payload):

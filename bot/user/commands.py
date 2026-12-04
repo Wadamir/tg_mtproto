@@ -1,15 +1,12 @@
-from aiogram import F, Router
+from aiogram import Router
 import logging
-import io
 from html import escape
 from datetime import datetime, timedelta, timezone
 import aiohttp
-import qrcode
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.filters import StateFilter
 from aiogram.filters import Command, CommandStart
-from aiogram.types import BufferedInputFile, FSInputFile, Message
+from aiogram.types import FSInputFile, Message
 
 from bot.keyboards.main import (
     admin_command_keyboard,
@@ -18,29 +15,13 @@ from bot.keyboards.main import (
     language_keyboard,
     moderator_command_keyboard,
     moderator_user_keyboard,
-    privileged_command_keyboard,
     role_keyboard,
-    vpn_extension_keyboard,
-    vpn_reissue_keyboard,
-    vpn_recreate_keyboard,
-    vpn_extension_requests_keyboard,
 )
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
 from bot.config.settings import settings
 from bot.i18n import text
 from bot.utils.telegram_retry import retry_telegram_call
-from bot.admin.access import is_privileged
-from bot.admin.commands import (
-    handle_admin_stats,
-    handle_admin_system,
-    handle_admin_users,
-)
-from bot.moderator.commands import (
-    handle_moderator_stats,
-    handle_moderator_system,
-    handle_moderator_users,
-)
 
 
 router = Router()
@@ -76,25 +57,14 @@ def _ensure_registered(
     message: Message,
     user_repository: UserRepository,
 ) -> dict:
-    user = user_repository.get(message.from_user.id)
-    if user:
-        return user
-
-    language_code = (message.from_user.language_code or "").lower()
-    if language_code.startswith("ru"):
-        language = "ru"
-    elif language_code.startswith("ba"):
-        language = "ba"
-    else:
-        language = "en"
     registered_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    return user_repository.save(
+    return user_repository.ensure_user_exists(
         telegram_id=message.from_user.id,
         first_name=message.from_user.first_name,
         last_name=message.from_user.last_name,
         username=message.from_user.username,
+        language_code=message.from_user.language_code,
         registered_at=registered_at,
-        language=language,
     )
 
 
@@ -116,70 +86,11 @@ def _vpn_registration_expiry(registration: dict) -> datetime | None:
 
 def _vpn_qr_image(
     registration: dict,
-    payload_override: str | None = None,
-) -> BufferedInputFile | FSInputFile | None:
-    payload = payload_override or registration.get("qr_payload")
-    if isinstance(payload, str) and payload:
-        try:
-            buffer = io.BytesIO()
-            qr = qrcode.QRCode(
-                version=None,
-                error_correction=qrcode.constants.ERROR_CORRECT_L,
-                box_size=10,
-                border=4,
-            )
-            qr.add_data(payload)
-            qr.make(fit=True)
-            qr.make_image().save(buffer, format="PNG")
-            return BufferedInputFile(
-                buffer.getvalue(),
-                filename="vpn-qr.png",
-            )
-        except (ValueError, TypeError, OverflowError) as exc:
-            logger.exception(
-                "Could not generate VPN QR payload_length=%s",
-                len(payload),
-            )
-            fallback_payload = registration.get("qr_payload")
-            if (
-                isinstance(fallback_payload, str)
-                and fallback_payload
-                and fallback_payload != payload
-                and len(fallback_payload) <= 2953
-            ):
-                try:
-                    buffer = io.BytesIO()
-                    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M)
-                    qr.add_data(fallback_payload)
-                    qr.make(fit=True)
-                    qr.make_image().save(buffer, format="PNG")
-                    return BufferedInputFile(
-                        buffer.getvalue(),
-                        filename="vpn-qr.png",
-                    )
-                except (ValueError, TypeError, OverflowError):
-                    pass
-
+) -> FSInputFile | None:
     qr_image_path = registration.get("qr_image_path")
     if not isinstance(qr_image_path, str) or not qr_image_path:
         return None
     return FSInputFile(qr_image_path, filename="vpn-qr.png")
-
-
-def _vpn_xui_service() -> XUIService:
-    return XUIService(
-        panel_url=settings.xui_panel_url,
-        host_header=settings.xui_panel_host_header,
-        api_token=settings.xui_api_token,
-        username=settings.xui_username,
-        password=settings.xui_pwd,
-        inbound_id=settings.xui_inbound_id,
-        free_group=settings.xui_free_group,
-        paid_group=settings.xui_paid_group,
-        vip_group=settings.xui_vip_group,
-        verify_ssl=settings.xui_verify_ssl,
-        limit_hwid=settings.xui_limit_hwid,
-    )
 
 
 @router.message(CommandStart())
@@ -256,6 +167,7 @@ async def handle_start(
 async def handle_register(
     message: Message,
     user_repository: UserRepository,
+    xui_service: XUIService,
     telegram_id: int | None = None,
 ) -> None:
     owner_id = telegram_id if telegram_id is not None else message.from_user.id
@@ -265,22 +177,8 @@ async def handle_register(
         owner_id = user["telegram_id"]
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    xui = XUIService(
-        panel_url=settings.xui_panel_url,
-        host_header=settings.xui_panel_host_header,
-        api_token=settings.xui_api_token,
-        username=settings.xui_username,
-        password=settings.xui_pwd,
-        inbound_id=settings.xui_inbound_id,
-        free_group=settings.xui_free_group,
-        paid_group=settings.xui_paid_group,
-        vip_group=settings.xui_vip_group,
-        verify_ssl=settings.xui_verify_ssl,
-        limit_hwid=settings.xui_limit_hwid,
-    )
-
     try:
-        registration = await xui.create_registration(
+        registration = await xui_service.create_registration(
             telegram_id=owner_id,
             first_name=user["first_name"],
             last_name=user["last_name"],

@@ -16,6 +16,36 @@ class UserRepository:
     def __init__(self, database: Database):
         self.database = database
 
+    def ensure_user_exists(
+        self,
+        telegram_id: int,
+        first_name: str | None,
+        last_name: str | None,
+        username: str | None,
+        language_code: str | None,
+        registered_at: str,
+    ) -> dict:
+        existing = self.get(telegram_id)
+        if existing is not None:
+            return existing
+
+        code = (language_code or "").lower()
+        if code.startswith("ru"):
+            language = "ru"
+        elif code.startswith("ba"):
+            language = "ba"
+        else:
+            language = "en"
+
+        return self.save(
+            telegram_id=telegram_id,
+            first_name=first_name,
+            last_name=last_name,
+            username=username,
+            registered_at=registered_at,
+            language=language,
+        )
+
     def save(
         self,
         telegram_id: int,

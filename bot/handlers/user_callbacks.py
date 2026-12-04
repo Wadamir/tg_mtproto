@@ -186,6 +186,7 @@ async def handle_vpn_recreate_no(
 async def handle_vpn_recreate_yes(
     callback: CallbackQuery,
     user_repository: UserRepository,
+    xui_service: XUIService,
 ) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
@@ -205,6 +206,7 @@ async def handle_vpn_recreate_yes(
     await handle_register(
         callback.message,
         user_repository,
+        xui_service,
         telegram_id=callback.from_user.id,
     )
     await callback.answer()

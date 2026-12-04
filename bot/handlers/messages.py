@@ -229,13 +229,12 @@ async def handle_text_menu(
             )
             return
         if status.kind == "missing":
-            await handle_register(message, user_repository)
+            await handle_register(message, user_repository, xui_service)
             return
 
         if status.kind == "active":
             image = _vpn_qr_image(
                 status.registration or {},
-                status.live_payload,
             )
             if image is not None and status.expires_at is not None:
                 remaining_seconds = status.remaining_seconds
