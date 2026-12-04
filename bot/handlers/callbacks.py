@@ -547,6 +547,7 @@ async def handle_vpn_extension_admin(
                 "vpn_extension_approved",
                 hours=hours,
                 expires_at=expires_at,
+                remaining=remaining_text,
             ),
         )
     except Exception:
