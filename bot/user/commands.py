@@ -585,6 +585,7 @@ async def handle_text_menu(
                     else None
                 )
                 latest_extension_at = None
+                decline_available_at = None
                 if latest_extension:
                     try:
                         latest_extension_at = datetime.strptime(
@@ -593,10 +594,31 @@ async def handle_text_menu(
                         ).replace(tzinfo=timezone.utc)
                     except (KeyError, TypeError, ValueError):
                         pass
+                    if latest_extension["status"] == "declined":
+                        try:
+                            declined_at = datetime.strptime(
+                                latest_extension["handled_at"],
+                                "%Y-%m-%d %H:%M:%S UTC",
+                            ).replace(tzinfo=timezone.utc)
+                            decline_available_at = declined_at + timedelta(hours=24)
+                        except (KeyError, TypeError, ValueError):
+                            pass
                 now = datetime.now(timezone.utc)
                 reply_markup = None
                 caption = text(language, "vpn_qr_expired")
                 if (
+                    decline_available_at is not None
+                    and decline_available_at > now
+                ):
+                    reply_markup = None
+                    caption += "\n\n" + text(
+                        language,
+                        "vpn_extension_declined_wait",
+                        available_at=decline_available_at.strftime(
+                            "%Y-%m-%d %H:%M:%S UTC"
+                        ),
+                    )
+                elif (
                     client_found
                     and (
                         latest_extension_at is None
