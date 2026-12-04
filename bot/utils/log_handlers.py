@@ -2,9 +2,17 @@ import asyncio
 import logging
 import re
 import time
+from dataclasses import dataclass
 from html import escape
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
+
+
+@dataclass(frozen=True)
+class _LogQueueItem:
+    text: str
+    attempts: int = 0
 
 
 class TelegramAdminLogHandler(logging.Handler):
@@ -21,7 +29,9 @@ class TelegramAdminLogHandler(logging.Handler):
         super().__init__()
         self.bot = bot
         self.admin_id = admin_id
-        self.queue: asyncio.Queue[str] = asyncio.Queue(maxsize=queue_maxsize)
+        self.queue: asyncio.Queue[_LogQueueItem] = asyncio.Queue(
+            maxsize=queue_maxsize
+        )
         self.dedupe_seconds = dedupe_seconds
         self.max_length = max(400, min(max_length, 3900))
         self.send_interval_seconds = send_interval_seconds
@@ -50,19 +60,30 @@ class TelegramAdminLogHandler(logging.Handler):
                 if timestamp >= cutoff
             }
 
+        raw_text = (
+            f"{record.levelname} in {record.name}\n"
+            f"{record.filename}:{record.lineno}\n\n"
+            f"{self._redact(message)}"
+        )
+        raw_limit = max(300, self.max_length - 250)
+        truncated = len(raw_text) > raw_limit
+        if truncated:
+            raw_text = raw_text[:raw_limit - 20] + "\n… [truncated]"
+
         emoji = "🚨" if record.levelno >= logging.ERROR else "⚠️"
         text = (
             f"{emoji} <b>{escape(record.levelname)}</b> "
             f"in <code>{escape(record.name)}</code>\n"
-            f"📍 {escape(record.filename)}:{record.lineno}\n\n"
-            f"<pre>{escape(self._redact(message))}</pre>"
+            f"📍 <code>{escape(record.filename)}:{record.lineno}</code>\n\n"
+            f"<pre>{escape(raw_text.split('\n\n', 1)[-1])}</pre>"
         )
-        text = text[:self.max_length]
-        if len(text) == self.max_length:
-            text = text[:-20] + "\n… [truncated]"
+        if len(text) > self.max_length:
+            text = text[:self.max_length]
+            if not text.endswith("</pre>"):
+                text = text.rsplit("<pre>", 1)[0] + "<pre>[truncated]</pre>"
 
         try:
-            self.queue.put_nowait(text)
+            self.queue.put_nowait(_LogQueueItem(text))
         except asyncio.QueueFull:
             return
 
@@ -74,18 +95,69 @@ class TelegramAdminLogHandler(logging.Handler):
             )
         return self._worker_task
 
+    async def flush_queue(self, timeout: float = 3.0) -> None:
+        try:
+            await asyncio.wait_for(
+                self.queue.join(),
+                timeout=timeout,
+            )
+        except asyncio.TimeoutError:
+            pass
+
     async def _worker(self) -> None:
         while True:
-            text = await self.queue.get()
+            item = await self.queue.get()
             try:
-                await self.bot.send_message(
-                    chat_id=self.admin_id,
-                    text=text,
-                    parse_mode="HTML",
+                await asyncio.wait_for(
+                    self.bot.send_message(
+                        chat_id=self.admin_id,
+                        text=item.text,
+                        parse_mode="HTML",
+                    ),
+                    timeout=3.0,
                 )
+            except TelegramRetryAfter as exc:
+                if item.attempts < 5:
+                    retry_after = max(
+                        float(getattr(exc, "retry_after", 1.0)),
+                        self.send_interval_seconds,
+                    )
+                    await asyncio.sleep(retry_after)
+                    await self.queue.put(
+                        _LogQueueItem(item.text, item.attempts + 1)
+                    )
+                    self.queue.task_done()
+                    continue
+                self.queue.task_done()
+                continue
+            except TelegramNetworkError:
+                if item.attempts < 3:
+                    await asyncio.sleep(
+                        min(1.0 * (2 ** item.attempts), 8.0)
+                    )
+                    await self.queue.put(
+                        _LogQueueItem(item.text, item.attempts + 1)
+                    )
+                    self.queue.task_done()
+                    continue
+                self.queue.task_done()
+                continue
+            except asyncio.TimeoutError:
+                if item.attempts < 3:
+                    await asyncio.sleep(
+                        min(1.0 * (2 ** item.attempts), 8.0)
+                    )
+                    await self.queue.put(
+                        _LogQueueItem(item.text, item.attempts + 1)
+                    )
+                    self.queue.task_done()
+                    continue
+                self.queue.task_done()
+                continue
             except Exception:
-                pass
-            finally:
+                self.queue.task_done()
+                continue
+            else:
                 self.queue.task_done()
             await asyncio.sleep(self.send_interval_seconds)
 

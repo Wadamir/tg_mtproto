@@ -167,6 +167,8 @@ TELEGRAM_LOG_SEND_INTERVAL_SECONDS=1
 Forwarded logs use an asynchronous queue and do not block the bot event loop.
 Identical entries are deduplicated, queue overflow is dropped safely, and
 common bot/API credentials are redacted before sending.
+On startup failure, the handler flushes queued log entries for up to 3 seconds
+before the process exits.
 
 `XUI_WORKER_INTERVAL` is not a supported setting in the current implementation.
 Use `CLIENT_LIMIT_INTERVAL_SECONDS`.

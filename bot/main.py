@@ -22,6 +22,7 @@ async def main():
     logger = logging.getLogger(__name__)
     logger.info("Application configuration loaded [success]")
     logger.info("3X-UI Access URL configured: %s [success]", settings.xui_access_url)
+    tg_log_handler: TelegramAdminLogHandler | None = None
 
     try:
         bot, dp = setup_bot()
@@ -56,6 +57,12 @@ async def main():
 
         await xui.verify_connection()
     except (XUIServiceError, aiohttp.ClientError, TimeoutError) as exc:
+        if tg_log_handler is not None:
+            logger.critical(
+                "XUI startup check failed: %s",
+                exc,
+            )
+            await tg_log_handler.flush_queue(timeout=3.0)
         raise SystemExit(f"3X-UI startup check failed: {exc}") from exc
 
     # Factory method creates initialized bot and dispatcher instances
