@@ -47,7 +47,11 @@ async def main():
     repository = dp.workflow_data["user_repository"]
     xui = dp.workflow_data["xui_service"]
     limit_worker = asyncio.create_task(
-        run_client_limit_worker(repository, xui=xui),
+        run_client_limit_worker(
+            repository,
+            xui=xui,
+            interval_seconds=settings.client_limit_interval_seconds,
+        ),
         name="3x-ui-client-limit-worker",
     )
     _retain_background_task(limit_worker)

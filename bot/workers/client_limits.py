@@ -3,7 +3,6 @@ import logging
 import aiohttp
 from datetime import datetime, timezone
 
-from bot.config.settings import settings
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
 
@@ -25,43 +24,39 @@ def _is_limit_reached(client: dict) -> tuple[bool, int, int, str]:
     return False, used, limit_bytes, ""
 
 
+def _find_matching_client(
+    clients: list[dict],
+    registration: dict,
+) -> dict | None:
+    xui_client_id = str(registration.get("xui_client_id") or "").strip()
+    if not xui_client_id:
+        return None
+    return next(
+        (
+            client
+            for client in clients
+            if str(client.get("id") or "").strip() == xui_client_id
+        ),
+        None,
+    )
+
+
 async def run_client_limit_worker(
     repository: UserRepository,
+    xui: XUIService,
     interval_seconds: int = 300,
-    xui: XUIService | None = None,
 ) -> None:
-    if xui is None:
-        xui = XUIService(
-            panel_url=settings.xui_panel_url,
-            host_header=settings.xui_panel_host_header,
-            api_token=settings.xui_api_token,
-            username=settings.xui_username,
-            password=settings.xui_pwd,
-            inbound_id=settings.xui_inbound_id,
-            free_group=settings.xui_free_group,
-            paid_group=settings.xui_paid_group,
-            vip_group=settings.xui_vip_group,
-            verify_ssl=settings.xui_verify_ssl,
-            limit_hwid=settings.xui_limit_hwid,
-        )
-
     while True:
         try:
             clients = await xui.list_client_usage()
             registrations = repository.active_vpn_registrations()
 
             for registration in registrations:
-                client_email = registration["xui_client_id"]
-                matching = next(
-                    (
-                        client
-                        for client in clients
-                        if client.get("email") == client_email
-                        or client.get("email") == registration.get("xui_client_id")
-                    ),
-                    None,
-                )
+                matching = _find_matching_client(clients, registration)
                 if not matching:
+                    continue
+                client_email = str(matching.get("email") or "").strip()
+                if not client_email:
                     continue
 
                 reached, used, limit, reason = _is_limit_reached(matching)

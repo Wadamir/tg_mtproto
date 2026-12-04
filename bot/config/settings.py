@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     xui_vip_group: str = ""
     xui_verify_ssl: bool = False
     xui_limit_hwid: int | None = None
+    client_limit_interval_seconds: int = Field(
+        default=300,
+        alias="CLIENT_LIMIT_INTERVAL_SECONDS",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -112,6 +116,21 @@ class Settings(BaseSettings):
         if days < 1:
             raise ValueError("VPN_DURATION_DAYS must be at least 1")
         return days
+
+    @field_validator("client_limit_interval_seconds", mode="before")
+    @classmethod
+    def validate_client_limit_interval_seconds(cls, value):
+        try:
+            seconds = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "CLIENT_LIMIT_INTERVAL_SECONDS must be an integer"
+            ) from exc
+        if seconds < 30:
+            raise ValueError(
+                "CLIENT_LIMIT_INTERVAL_SECONDS must be at least 30 seconds"
+            )
+        return seconds
 
     @field_validator(
         "donation_1",
