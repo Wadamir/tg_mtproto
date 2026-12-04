@@ -20,9 +20,12 @@ def _retain_background_task(task: asyncio.Task) -> None:
 
 async def main():
     logger = logging.getLogger(__name__)
+    bot = None
+    dp = None
+    xui = None
+    tg_log_handler: TelegramAdminLogHandler | None = None
     logger.info("Application configuration loaded [success]")
     logger.info("3X-UI Access URL configured: %s [success]", settings.xui_access_url)
-    tg_log_handler: TelegramAdminLogHandler | None = None
 
     try:
         bot, dp = setup_bot()
@@ -55,42 +58,49 @@ async def main():
                 logging.getLogger().addHandler(tg_log_handler)
                 _retain_background_task(tg_log_handler.start())
 
-        await xui.verify_connection()
-    except (XUIServiceError, aiohttp.ClientError, TimeoutError) as exc:
-        if tg_log_handler is not None:
-            logger.critical(
-                "XUI startup check failed: %s",
-                exc,
-            )
-            await tg_log_handler.flush_queue(timeout=3.0)
-        raise SystemExit(f"3X-UI startup check failed: {exc}") from exc
-
-    # Factory method creates initialized bot and dispatcher instances
-    logger.info("Bot dispatcher and routers initialized [success]")
-    repository = dp.workflow_data["user_repository"]
-    xui = dp.workflow_data["xui_service"]
-    limit_worker = asyncio.create_task(
-        run_client_limit_worker(
-            repository,
-            xui=xui,
-            interval_seconds=settings.client_limit_interval_seconds,
-        ),
-        name="3x-ui-client-limit-worker",
-    )
-    _retain_background_task(limit_worker)
-    logger.info("3X-UI client limit worker started [success]")
-
-    # Start long polling
-    logger.info("Starting Telegram polling [success]")
-    while True:
         try:
-            await dp.start_polling(bot)
-        except TelegramNetworkError as exc:
-            logger.warning(
-                "Telegram polling network error; retrying in 5 seconds: %s",
-                exc,
-            )
-            await asyncio.sleep(5)
+            await xui.verify_connection()
+        except (XUIServiceError, aiohttp.ClientError, TimeoutError) as exc:
+            logger.critical("XUI startup check failed", exc_info=True)
+            if tg_log_handler is not None:
+                await tg_log_handler.flush_queue(timeout=3.0)
+            raise SystemExit(f"3X-UI startup check failed: {exc}") from exc
+
+        logger.info("Bot dispatcher and routers initialized [success]")
+        repository = dp.workflow_data["user_repository"]
+        limit_worker = asyncio.create_task(
+            run_client_limit_worker(
+                repository,
+                xui=xui,
+                interval_seconds=settings.client_limit_interval_seconds,
+            ),
+            name="3x-ui-client-limit-worker",
+        )
+        _retain_background_task(limit_worker)
+        logger.info("3X-UI client limit worker started [success]")
+
+        logger.info("Starting Telegram polling [success]")
+        while True:
+            try:
+                await dp.start_polling(bot)
+            except TelegramNetworkError as exc:
+                logger.warning(
+                    "Telegram polling network error; retrying in 5 seconds: %s",
+                    exc,
+                )
+                await asyncio.sleep(5)
+    finally:
+        logger.info("Shutting down application...")
+        background_tasks = list(BACKGROUND_TASKS)
+        for task in background_tasks:
+            if not task.done():
+                task.cancel()
+        if background_tasks:
+            await asyncio.gather(*background_tasks, return_exceptions=True)
+        if xui is not None:
+            await xui.close()
+        if bot is not None:
+            await bot.session.close()
 
 
 if __name__ == "__main__":
