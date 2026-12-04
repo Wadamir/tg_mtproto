@@ -107,6 +107,9 @@ class XUIService:
             self._clients_cache = None
             self._clients_cache_at = None
 
+    async def invalidate_clients_cache(self) -> None:
+        await self._invalidate_clients_cache()
+
     @staticmethod
     def build_client_comment(
         telegram_id: int,
@@ -778,7 +781,12 @@ class XUIService:
             )
         return data.get("obj") or []
 
-    async def delete_client(self, email: str) -> None:
+    async def delete_client(
+        self,
+        email: str,
+        *,
+        invalidate_cache: bool = True,
+    ) -> None:
         encoded_email = quote(email, safe="")
         session = await self._get_session()
         url = self.panel_url + f"panel/api/clients/del/{encoded_email}"
@@ -807,7 +815,8 @@ class XUIService:
                 f"Could not delete 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
-        await self._invalidate_clients_cache()
+        if invalidate_cache:
+            await self._invalidate_clients_cache()
 
     async def extend_client(
         self,

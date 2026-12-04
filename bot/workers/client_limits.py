@@ -1,10 +1,9 @@
 import asyncio
 import logging
-import aiohttp
 from datetime import datetime, timezone
 
 from bot.repositories.user_repository import UserRepository
-from bot.services.xui import XUIService, XUIServiceError
+from bot.services.xui import XUIService
 
 
 logger = logging.getLogger(__name__)
@@ -12,8 +11,15 @@ logger = logging.getLogger(__name__)
 
 def _is_limit_reached(client: dict) -> tuple[bool, int, int, str]:
     used = int(client.get("up", 0) or 0) + int(client.get("down", 0) or 0)
-    limit_gb = int(client.get("totalGB", 0) or 0)
-    limit_bytes = limit_gb * 1024 * 1024 * 1024
+    raw_limit = client.get("totalGB", client.get("total", 0))
+    try:
+        raw_limit = int(raw_limit or 0)
+    except (TypeError, ValueError):
+        raw_limit = 0
+    if raw_limit > 0 and raw_limit < 1_000_000:
+        limit_bytes = raw_limit * 1024 * 1024 * 1024
+    else:
+        limit_bytes = raw_limit
 
     expiry_time = int(client.get("expiryTime", 0) or 0)
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
@@ -47,9 +53,12 @@ async def run_client_limit_worker(
     interval_seconds: int = 300,
 ) -> None:
     while True:
+        deleted_any = False
         try:
             clients = await xui.list_client_usage()
-            registrations = repository.active_vpn_registrations()
+            registrations = await asyncio.to_thread(
+                repository.active_vpn_registrations
+            )
 
             for registration in registrations:
                 matching = _find_matching_client(clients, registration)
@@ -63,11 +72,16 @@ async def run_client_limit_worker(
                 if not reached:
                     continue
 
-                await xui.delete_client(client_email)
+                await xui.delete_client(
+                    client_email,
+                    invalidate_cache=False,
+                )
+                deleted_any = True
                 detected_at = datetime.now(timezone.utc).strftime(
                     "%Y-%m-%d %H:%M:%S UTC"
                 )
-                repository.save_limit_event(
+                await asyncio.to_thread(
+                    repository.save_limit_event,
                     telegram_id=registration["telegram_id"],
                     xui_client_id=registration["xui_client_id"],
                     xui_inbound_id=registration["xui_inbound_id"],
@@ -76,7 +90,10 @@ async def run_client_limit_worker(
                     reason=reason,
                     detected_at=detected_at,
                 )
-                repository.mark_registration_deleted(registration["id"])
+                await asyncio.to_thread(
+                    repository.mark_registration_deleted,
+                    registration["id"],
+                )
                 logger.info(
                     "VPN client deleted after limit: telegram_id=%s "
                     "email=%s reason=%s [success]",
@@ -84,7 +101,12 @@ async def run_client_limit_worker(
                     client_email,
                     reason,
                 )
-        except (XUIServiceError, aiohttp.ClientError, TimeoutError) as exc:
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
             logger.exception("Client limit check failed: %s", exc)
+        finally:
+            if deleted_any:
+                await xui.invalidate_clients_cache()
 
         await asyncio.sleep(interval_seconds)
