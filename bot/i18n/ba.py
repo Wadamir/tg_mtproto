@@ -117,6 +117,19 @@ MESSAGES = {
         "Ваҡыты бөтөү: {expires_at}"
     ),
     "vpn_request_extension": "Оҙайтма һорарға",
+    "vpn_request_reissue": "Яңынан сығарыуҙы һорарға",
+    "vpn_reissue_requested": "Яңынан сығарыу һоратыуы ебәрелде.",
+    "vpn_reissue_pending": "Яңынан сығарыу һоратыуы ебәрелгән.",
+    "vpn_reissue_notification": (
+        "QR-кодты яңынан сығарыу һоратыуы\n"
+        "Ҡулланыусы: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "Хәҙерге QR-кодҡа ҡалған: {remaining}\n"
+        "Һоратыу ебәрелде: {requested_at}"
+    ),
+    "vpn_reissue_approved": "QR-код яңынан сығарылды.\nЯңы тамамланыу ваҡыты: {expires_at}",
+    "vpn_reissue_admin_approved": "QR-код {name} өсөн яңынан сығарылды (TG: <code>{telegram_id}</code>).",
+    "vpn_reissue_declined": "QR-кодты яңынан сығарыу һоратыуы кире ҡағылды.",
     "vpn_extension_sent": "Оҙайтыуға һоратыу ебәрелде: {requested_at}",
     "vpn_extension_requested": "Оҙайтыуға һоратыу ебәрелде.",
     "vpn_extension_notification": (

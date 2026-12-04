@@ -21,6 +21,7 @@ from bot.keyboards.main import (
     privileged_command_keyboard,
     role_keyboard,
     vpn_extension_admin_keyboard,
+    vpn_reissue_admin_keyboard,
     vpn_recreate_keyboard,
 )
 from bot.services.xui import XUIService, XUIServiceError
@@ -359,6 +360,117 @@ async def handle_vpn_extension_request(
             admin_message.message_id,
         )
     await callback.answer(text(language, "vpn_extension_requested"), show_alert=True)
+
+
+@router.callback_query(F.data == "vpn_request_reissue")
+async def handle_vpn_reissue_request(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    user = user_repository.get(callback.from_user.id)
+    if user is None:
+        await callback.answer(text("en", "choose_language_first"), show_alert=True)
+        return
+    language = user["language"]
+    registration = user_repository.latest_vpn_registration(callback.from_user.id)
+    if registration is None:
+        await callback.answer(text(language, "vpn_status_none"), show_alert=True)
+        return
+
+    latest = user_repository.latest_reissue_request(callback.from_user.id)
+    if latest and latest["status"] == "pending":
+        await callback.answer(text(language, "vpn_reissue_pending"), show_alert=True)
+        return
+
+    now = datetime.now(timezone.utc)
+    xui = XUIService(
+        panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
+        username=settings.xui_username,
+        password=settings.xui_pwd,
+        inbound_id=settings.xui_inbound_id,
+        free_group=settings.xui_free_group,
+        paid_group=settings.xui_paid_group,
+        vip_group=settings.xui_vip_group,
+        verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
+    )
+    try:
+        client = await xui.get_client_state(
+            registration["xui_client_id"],
+            callback.from_user.id,
+        )
+    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        await callback.answer(text(language, "vpn_register_error"), show_alert=True)
+        return
+    if client is None:
+        await callback.answer(text(language, "vpn_qr_expired"), show_alert=True)
+        return
+
+    expiry_ms = int(client.get("expiryTime", 0) or 0)
+    if expiry_ms <= 0:
+        expires_at = None
+        remaining_text = "∞"
+    else:
+        expires_at = datetime.fromtimestamp(expiry_ms / 1000, timezone.utc)
+        remaining_seconds = max((expires_at - now).total_seconds(), 0)
+        if remaining_seconds <= 24 * 3600:
+            await callback.answer(
+                text(language, "vpn_request_extension"),
+                show_alert=True,
+            )
+            return
+        remaining_text = text(
+            language,
+            "admin_vpn_remaining",
+            days=int(remaining_seconds // 86400),
+            hours=int((remaining_seconds % 86400) // 3600),
+            minutes=int((remaining_seconds % 3600) // 60),
+        )
+
+    requested_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
+    saved = user_repository.create_reissue_request(
+        telegram_id=callback.from_user.id,
+        vpn_registration_id=registration["id"],
+        xui_client_id=registration["xui_client_id"],
+        requested_at=requested_at,
+    )
+    if saved is None:
+        await callback.answer(text(language, "vpn_extension_failed"), show_alert=True)
+        return
+
+    name = " ".join(
+        part
+        for part in (user.get("first_name"), user.get("last_name"))
+        if part
+    )
+    if not name:
+        name = f"@{user['username']}" if user.get("username") else str(user["telegram_id"])
+    username = f"@{escape(user['username'])}" if user.get("username") else text(language, "not_specified")
+    if settings.bot_admin_id is not None:
+        admin_message = await callback.bot.send_message(
+            chat_id=settings.bot_admin_id,
+            text=text(
+                language,
+                "vpn_reissue_notification",
+                name=escape(name),
+                telegram_id=user["telegram_id"],
+                username=username,
+                remaining=remaining_text,
+                requested_at=requested_at,
+            ),
+            reply_markup=vpn_reissue_admin_keyboard(saved["id"]),
+        )
+        user_repository.save_reissue_admin_message(
+            saved["id"],
+            settings.bot_admin_id,
+            admin_message.message_id,
+        )
+    await callback.answer(text(language, "vpn_reissue_requested"), show_alert=True)
 
 
 @router.callback_query(F.data.startswith("vpn_extend_"))
@@ -753,6 +865,198 @@ async def handle_vpn_extension_decline(
         "Продление отклонено",
         show_alert=True,
     )
+
+
+@router.callback_query(F.data.startswith("vpn_reissue_approve:"))
+async def handle_vpn_reissue_approve(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    if callback.from_user.id != settings.bot_admin_id:
+        await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
+        return
+    try:
+        request_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError, IndexError):
+        await callback.answer(text("ru", "invalid_command"), show_alert=True)
+        return
+
+    request = user_repository.get_reissue_request(request_id)
+    if request is None or request["status"] != "pending":
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+    registration = user_repository.get_vpn_registration(request["vpn_registration_id"])
+    if (
+        registration is None
+        or registration["telegram_id"] != request["telegram_id"]
+        or registration["xui_client_id"] != request["xui_client_id"]
+    ):
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+    owner = user_repository.get(request["telegram_id"])
+    if owner is None:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    xui = XUIService(
+        panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
+        username=settings.xui_username,
+        password=settings.xui_pwd,
+        inbound_id=settings.xui_inbound_id,
+        free_group=settings.xui_free_group,
+        paid_group=settings.xui_paid_group,
+        vip_group=settings.xui_vip_group,
+        verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
+    )
+    try:
+        now = datetime.now(timezone.utc)
+        old_client = await xui.get_client_state(
+            registration["xui_client_id"],
+            request["telegram_id"],
+        )
+        if old_client is None:
+            await callback.answer(text("ru", "vpn_qr_expired"), show_alert=True)
+            return
+        old_email = str(old_client.get("email") or "").strip()
+        expiry_ms = int(old_client.get("expiryTime", 0) or 0)
+        remaining_ms = max(expiry_ms - int(now.timestamp() * 1000), 0)
+        if remaining_ms <= 0:
+            await callback.answer(text("ru", "vpn_qr_expired"), show_alert=True)
+            return
+
+        if old_email:
+            await xui.delete_client(old_email)
+        user_repository.mark_registration_deleted(registration["id"])
+
+        issued_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
+        new_registration = await xui.create_registration(
+            telegram_id=request["telegram_id"],
+            first_name=owner["first_name"],
+            last_name=owner["last_name"],
+            username=owner["username"],
+            registered_at=owner["registered_at"],
+            storage_path=settings.db_path,
+            issued_at=issued_at,
+            duration_days=settings.vpn_duration_days,
+            remaining_ms=remaining_ms,
+        )
+        saved = user_repository.save_vpn_registration(
+            telegram_id=request["telegram_id"],
+            xui_inbound_id=new_registration["xui_inbound_id"],
+            xui_client_id=new_registration["xui_client_id"],
+            qr_payload=new_registration["qr_payload"],
+            qr_image_path=new_registration["qr_image_path"],
+            issued_at=issued_at,
+            expires_at=new_registration["expires_at"],
+        )
+        handled_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
+        if user_repository.handle_reissue_request(
+            request_id,
+            callback.from_user.id,
+            handled_at,
+            "approved",
+        ) is None:
+            await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+            return
+    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        logger.exception(
+            "VPN reissue failed for request_id=%s admin_id=%s",
+            request_id,
+            callback.from_user.id,
+        )
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+
+    language = owner["language"]
+    with open(saved["qr_image_path"], "rb") as qr_file:
+        image = BufferedInputFile(qr_file.read(), filename="vpn-qr.png")
+    await callback.bot.send_photo(
+        chat_id=request["telegram_id"],
+        photo=image,
+        caption=text(
+            language,
+            "vpn_reissue_approved",
+            expires_at=saved["expires_at"],
+        ),
+    )
+    await callback.bot.send_message(
+        chat_id=callback.from_user.id,
+        text=text(
+            "ru",
+            "vpn_reissue_admin_approved",
+            name=escape(
+                " ".join(
+                    part
+                    for part in (owner["first_name"], owner["last_name"])
+                    if part
+                )
+                or (
+                    f"@{owner['username']}"
+                    if owner.get("username")
+                    else str(owner["telegram_id"])
+                )
+            ),
+            telegram_id=request["telegram_id"],
+        ),
+    )
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await callback.answer(
+        "QR-код перевыпущен",
+        show_alert=True,
+    )
+
+
+@router.callback_query(F.data.startswith("vpn_reissue_decline:"))
+async def handle_vpn_reissue_decline(
+    callback: CallbackQuery,
+    user_repository: UserRepository,
+) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    if callback.from_user.id != settings.bot_admin_id:
+        await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
+        return
+    try:
+        request_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError, IndexError):
+        await callback.answer(text("ru", "invalid_command"), show_alert=True)
+        return
+    request = user_repository.get_reissue_request(request_id)
+    if request is None or request["status"] != "pending":
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+    handled_at = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%d %H:%M:%S UTC"
+    )
+    if user_repository.handle_reissue_request(
+        request_id,
+        callback.from_user.id,
+        handled_at,
+        "declined",
+    ) is None:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
+    owner = user_repository.get(request["telegram_id"])
+    language = owner["language"] if owner else "ru"
+    await callback.bot.send_message(
+        chat_id=request["telegram_id"],
+        text=text(language, "vpn_reissue_declined"),
+    )
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await callback.answer("Перевыпуск отклонён", show_alert=True)
 
 
 @router.pre_checkout_query()

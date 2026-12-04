@@ -259,6 +259,100 @@ class UserRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def latest_reissue_request(self, telegram_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM vpn_reissue_requests
+                WHERE telegram_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (telegram_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def create_reissue_request(
+        self,
+        telegram_id: int,
+        vpn_registration_id: int,
+        xui_client_id: str,
+        requested_at: str,
+    ) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO vpn_reissue_requests (
+                    telegram_id,
+                    vpn_registration_id,
+                    xui_client_id,
+                    requested_at,
+                    status
+                ) VALUES (?, ?, ?, ?, 'pending')
+                """,
+                (
+                    telegram_id,
+                    vpn_registration_id,
+                    xui_client_id,
+                    requested_at,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_reissue_requests WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_reissue_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM vpn_reissue_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def save_reissue_admin_message(
+        self,
+        request_id: int,
+        chat_id: int,
+        message_id: int,
+    ) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                """
+                UPDATE vpn_reissue_requests
+                SET admin_chat_id = ?, admin_message_id = ?
+                WHERE id = ?
+                """,
+                (chat_id, message_id, request_id),
+            )
+
+    def handle_reissue_request(
+        self,
+        request_id: int,
+        handled_by: int,
+        handled_at: str,
+        status: str,
+    ) -> dict | None:
+        if status not in ("approved", "declined"):
+            return None
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_reissue_requests
+                SET status = ?, handled_at = ?, handled_by = ?
+                WHERE id = ? AND status = 'pending'
+                """,
+                (status, handled_at, handled_by, request_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_reissue_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def get_vpn_registration(self, registration_id: int) -> dict | None:
         with self.database._connect() as connection:
             row = connection.execute(

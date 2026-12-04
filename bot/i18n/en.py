@@ -120,6 +120,19 @@ MESSAGES = {
         "Expires at: {expires_at}"
     ),
     "vpn_request_extension": "Request extension",
+    "vpn_request_reissue": "Request reissue",
+    "vpn_reissue_requested": "Reissue request sent.",
+    "vpn_reissue_pending": "A reissue request has already been sent.",
+    "vpn_reissue_notification": (
+        "QR code reissue request\n"
+        "User: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "Current QR code remaining: {remaining}\n"
+        "Request sent: {requested_at}"
+    ),
+    "vpn_reissue_approved": "Your QR code has been reissued.\nNew expiry time: {expires_at}",
+    "vpn_reissue_admin_approved": "QR code reissued for {name} (TG: <code>{telegram_id}</code>).",
+    "vpn_reissue_declined": "Your QR code reissue request was declined.",
     "vpn_extension_sent": "Extension request was sent: {requested_at}",
     "vpn_extension_requested": "Extension request sent.",
     "vpn_extension_notification": (

@@ -171,6 +171,19 @@ def vpn_extension_keyboard(language: str) -> InlineKeyboardMarkup:
     )
 
 
+def vpn_reissue_keyboard(language: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=text(language, "vpn_request_reissue"),
+                    callback_data="vpn_request_reissue",
+                )
+            ]
+        ]
+    )
+
+
 def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
     expand_buttons = [
         InlineKeyboardButton(
@@ -190,6 +203,23 @@ def vpn_extension_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
         )
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def vpn_reissue_admin_keyboard(request_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Перевыпустить",
+                    callback_data=f"vpn_reissue_approve:{request_id}",
+                ),
+                InlineKeyboardButton(
+                    text="Отклонить",
+                    callback_data=f"vpn_reissue_decline:{request_id}",
+                ),
+            ]
+        ]
+    )
 
 
 def vpn_recreate_keyboard(language: str) -> InlineKeyboardMarkup:

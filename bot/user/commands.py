@@ -21,6 +21,7 @@ from bot.keyboards.main import (
     privileged_command_keyboard,
     role_keyboard,
     vpn_extension_keyboard,
+    vpn_reissue_keyboard,
     vpn_recreate_keyboard,
     vpn_extension_requests_keyboard,
 )
@@ -547,6 +548,14 @@ async def handle_text_menu(
                             or latest_extension_at + timedelta(hours=1) <= now
                         ):
                             reply_markup = vpn_extension_keyboard(language)
+                        else:
+                            reply_markup = None
+                    elif remaining_seconds >= 86400:
+                        latest_reissue = user_repository.latest_reissue_request(
+                            message.from_user.id
+                        )
+                        if latest_reissue is None or latest_reissue["status"] != "pending":
+                            reply_markup = vpn_reissue_keyboard(language)
                         else:
                             reply_markup = None
                     if remaining_seconds >= 365 * 86400:

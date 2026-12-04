@@ -169,6 +169,24 @@ class Database:
                 )
             connection.execute(
                 """
+                CREATE TABLE IF NOT EXISTS vpn_reissue_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    vpn_registration_id INTEGER NOT NULL,
+                    xui_client_id TEXT NOT NULL,
+                    requested_at TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    handled_at TEXT NOT NULL DEFAULT '',
+                    handled_by INTEGER,
+                    admin_chat_id INTEGER,
+                    admin_message_id INTEGER,
+                    FOREIGN KEY (telegram_id) REFERENCES users(telegram_id),
+                    FOREIGN KEY (vpn_registration_id) REFERENCES vpn_registrations(id)
+                )
+                """
+            )
+            connection.execute(
+                """
                 CREATE TABLE IF NOT EXISTS donations (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     telegram_id INTEGER NOT NULL,

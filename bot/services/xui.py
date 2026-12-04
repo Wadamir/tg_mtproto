@@ -236,6 +236,7 @@ class XUIService:
         storage_path: str,
         issued_at: str,
         duration_days: int,
+        remaining_ms: int | None = None,
     ) -> dict:
         ssl_context = None
         if not self.verify_ssl:
@@ -257,7 +258,11 @@ class XUIService:
                 issued_at,
                 "%Y-%m-%d %H:%M:%S UTC",
             ).replace(tzinfo=timezone.utc)
-            expires_at_dt = issued_at_dt + timedelta(days=duration_days)
+            expires_at_dt = (
+                issued_at_dt + timedelta(milliseconds=remaining_ms)
+                if remaining_ms is not None
+                else issued_at_dt + timedelta(days=duration_days)
+            )
             await self._add_client(
                 session,
                 inbound,

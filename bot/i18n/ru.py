@@ -131,6 +131,19 @@ MESSAGES = {
         "Истекает: {expires_at}"
     ),
     "vpn_request_extension": "Запросить продление",
+    "vpn_request_reissue": "Запросить перевыпуск",
+    "vpn_reissue_requested": "Запрос на перевыпуск отправлен.",
+    "vpn_reissue_pending": "Запрос на перевыпуск уже отправлен.",
+    "vpn_reissue_notification": (
+        "Запрос на перевыпуск QR-кода\n"
+        "Пользователь: {name} (ID: <code>{telegram_id}</code>)\n"
+        "Username: {username}\n"
+        "До истечения текущего QR-кода осталось: {remaining}\n"
+        "Запрос отправлен: {requested_at}"
+    ),
+    "vpn_reissue_approved": "QR-код перевыпущен.\nНовый срок окончания действия: {expires_at}",
+    "vpn_reissue_admin_approved": "QR-код перевыпущен для {name} (TG: <code>{telegram_id}</code>).",
+    "vpn_reissue_declined": "Запрос на перевыпуск QR-кода отклонён.",
     "vpn_extension_sent": "Запрос на продление был отправлен: {requested_at}",
     "vpn_extension_requested": "Запрос на продление отправлен.",
     "vpn_extension_notification": (
