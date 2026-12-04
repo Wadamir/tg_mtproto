@@ -191,27 +191,30 @@ async def handle_register(
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
         logger.exception("Could not register VPN for Telegram user %s", owner_id)
-        await message.answer(text(user["language"], "vpn_register_error"))
+        language = user.get("language") or "en"
+        await message.answer(text(language, "vpn_register_error"))
         return
 
     image = _vpn_qr_image(saved)
     if image is None:
         logger.error("QR image could not be generated for Telegram user %s", owner_id)
-        await message.answer(text(user["language"], "vpn_register_error"))
+        language = user.get("language") or "en"
+        await message.answer(text(language, "vpn_register_error"))
         return
 
+    language = user.get("language") or "en"
     await retry_telegram_call(
         lambda: message.answer_photo(
             photo=image,
             caption=text(
-                user["language"],
+                language,
                 "vpn_issued",
                 issued_at=saved["issued_at"],
                 duration_days=settings.vpn_duration_days,
                 expires_at=saved["expires_at"],
             )
             + "\n\n"
-            + text(user["language"], "vpn_usage_short"),
+            + text(language, "vpn_usage_short"),
         ),
     )
 
@@ -221,5 +224,6 @@ async def handle_help(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
-    user = _ensure_registered(message, user_repository)
-    await message.answer(text(user["language"], "vpn_help"))
+    user = await asyncio.to_thread(_ensure_registered, message, user_repository)
+    language = user.get("language") or "en"
+    await message.answer(text(language, "vpn_help"))

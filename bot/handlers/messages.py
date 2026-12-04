@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -150,8 +151,8 @@ async def handle_text_menu(
 ) -> None:
     if message.successful_payment is not None:
         return
-    user = _ensure_registered(message, user_repository)
-    language = user["language"] if user else "en"
+    user = await asyncio.to_thread(_ensure_registered, message, user_repository)
+    language = user.get("language") or "en"
 
     if message.text == text(language, "command_language"):
         await message.answer(
@@ -212,8 +213,12 @@ async def handle_text_menu(
 
     if message.text == text(language, "command_vpn"):
         if user is None:
-            user = _ensure_registered(message, user_repository)
-            language = user["language"]
+            user = await asyncio.to_thread(
+                _ensure_registered,
+                message,
+                user_repository,
+            )
+            language = user.get("language") or "en"
 
         status = await vpn_extension_service.get_user_vpn_status(
             message.from_user.id
@@ -429,8 +434,8 @@ async def handle_unknown_command(
     message: Message,
     user_repository: UserRepository,
 ) -> None:
-    user = _ensure_registered(message, user_repository)
-    language = user["language"]
+    user = await asyncio.to_thread(_ensure_registered, message, user_repository)
+    language = user.get("language") or "en"
     await message.answer(text(language, "invalid_command"))
 
 
@@ -441,5 +446,6 @@ async def handle_any_first_message(
 ) -> None:
     if message.successful_payment is not None:
         return
-    user = _ensure_registered(message, user_repository)
-    await message.answer(text(user["language"], "invalid_command"))
+    user = await asyncio.to_thread(_ensure_registered, message, user_repository)
+    language = user.get("language") or "en"
+    await message.answer(text(language, "invalid_command"))
