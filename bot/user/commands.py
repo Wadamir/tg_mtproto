@@ -120,12 +120,45 @@ def _vpn_qr_image(
 ) -> BufferedInputFile | None:
     payload = payload_override or registration.get("qr_payload")
     if isinstance(payload, str) and payload:
-        buffer = io.BytesIO()
-        qrcode.make(payload).save(buffer, format="PNG")
-        return BufferedInputFile(
-            buffer.getvalue(),
-            filename="vpn-qr.png",
-        )
+        try:
+            buffer = io.BytesIO()
+            qr = qrcode.QRCode(
+                version=None,
+                error_correction=qrcode.constants.ERROR_CORRECT_M,
+                box_size=10,
+                border=4,
+            )
+            qr.add_data(payload)
+            qr.make(fit=True)
+            qr.make_image().save(buffer, format="PNG")
+            return BufferedInputFile(
+                buffer.getvalue(),
+                filename="vpn-qr.png",
+            )
+        except (ValueError, TypeError, OverflowError) as exc:
+            logger.exception(
+                "Could not generate VPN QR payload_length=%s",
+                len(payload),
+            )
+            fallback_payload = registration.get("qr_payload")
+            if (
+                isinstance(fallback_payload, str)
+                and fallback_payload
+                and fallback_payload != payload
+                and len(fallback_payload) <= 2953
+            ):
+                try:
+                    buffer = io.BytesIO()
+                    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M)
+                    qr.add_data(fallback_payload)
+                    qr.make(fit=True)
+                    qr.make_image().save(buffer, format="PNG")
+                    return BufferedInputFile(
+                        buffer.getvalue(),
+                        filename="vpn-qr.png",
+                    )
+                except (ValueError, TypeError, OverflowError):
+                    pass
 
     qr_image_path = registration.get("qr_image_path")
     if not isinstance(qr_image_path, str) or not qr_image_path:

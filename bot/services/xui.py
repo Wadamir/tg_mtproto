@@ -658,7 +658,11 @@ class XUIService:
         return [
             str(link).strip()
             for link in links
-            if isinstance(link, str) and link.strip()
+            if isinstance(link, str)
+            and link.strip().startswith(
+                ("vless://", "vmess://", "trojan://", "ss://",
+                 "hysteria://", "hy2://", "mtproto://")
+            )
         ]
 
     async def list_client_groups(self) -> list[dict]:
