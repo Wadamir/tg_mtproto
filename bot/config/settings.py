@@ -33,6 +33,34 @@ class Settings(BaseSettings):
         default=300,
         alias="CLIENT_LIMIT_INTERVAL_SECONDS",
     )
+    telegram_log_enabled: bool = Field(
+        default=False,
+        alias="TELEGRAM_LOG_ENABLED",
+    )
+    telegram_log_admin_id: int | None = Field(
+        default=None,
+        alias="TELEGRAM_LOG_ADMIN_ID",
+    )
+    telegram_log_level: str = Field(
+        default="ERROR",
+        alias="TELEGRAM_LOG_LEVEL",
+    )
+    telegram_log_queue_max: int = Field(
+        default=50,
+        alias="TELEGRAM_LOG_QUEUE_MAX",
+    )
+    telegram_log_dedupe_seconds: int = Field(
+        default=300,
+        alias="TELEGRAM_LOG_DEDUPE_SECONDS",
+    )
+    telegram_log_max_length: int = Field(
+        default=3900,
+        alias="TELEGRAM_LOG_MAX_LENGTH",
+    )
+    telegram_log_send_interval_seconds: float = Field(
+        default=1.0,
+        alias="TELEGRAM_LOG_SEND_INTERVAL_SECONDS",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -129,6 +157,88 @@ class Settings(BaseSettings):
         if seconds < 30:
             raise ValueError(
                 "CLIENT_LIMIT_INTERVAL_SECONDS must be at least 30 seconds"
+            )
+        return seconds
+
+    @field_validator("telegram_log_admin_id", mode="before")
+    @classmethod
+    def empty_telegram_log_admin_id(cls, value):
+        if value in ("", None):
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "TELEGRAM_LOG_ADMIN_ID must be an integer"
+            ) from exc
+
+    @field_validator("telegram_log_level", mode="before")
+    @classmethod
+    def validate_telegram_log_level(cls, value):
+        level = str(value or "ERROR").strip().upper()
+        if level not in ("WARNING", "ERROR", "CRITICAL"):
+            raise ValueError(
+                "TELEGRAM_LOG_LEVEL must be WARNING, ERROR, or CRITICAL"
+            )
+        return level
+
+    @field_validator("telegram_log_queue_max", mode="before")
+    @classmethod
+    def validate_telegram_log_queue_max(cls, value):
+        try:
+            size = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "TELEGRAM_LOG_QUEUE_MAX must be an integer"
+            ) from exc
+        if size < 1 or size > 1000:
+            raise ValueError(
+                "TELEGRAM_LOG_QUEUE_MAX must be between 1 and 1000"
+            )
+        return size
+
+    @field_validator("telegram_log_dedupe_seconds", mode="before")
+    @classmethod
+    def validate_telegram_log_dedupe_seconds(cls, value):
+        try:
+            seconds = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "TELEGRAM_LOG_DEDUPE_SECONDS must be an integer"
+            ) from exc
+        if seconds < 0 or seconds > 3600:
+            raise ValueError(
+                "TELEGRAM_LOG_DEDUPE_SECONDS must be between 0 and 3600"
+            )
+        return seconds
+
+    @field_validator("telegram_log_max_length", mode="before")
+    @classmethod
+    def validate_telegram_log_max_length(cls, value):
+        try:
+            length = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "TELEGRAM_LOG_MAX_LENGTH must be an integer"
+            ) from exc
+        if length < 400 or length > 3900:
+            raise ValueError(
+                "TELEGRAM_LOG_MAX_LENGTH must be between 400 and 3900"
+            )
+        return length
+
+    @field_validator("telegram_log_send_interval_seconds", mode="before")
+    @classmethod
+    def validate_telegram_log_send_interval_seconds(cls, value):
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "TELEGRAM_LOG_SEND_INTERVAL_SECONDS must be a number"
+            ) from exc
+        if seconds < 0.1 or seconds > 60:
+            raise ValueError(
+                "TELEGRAM_LOG_SEND_INTERVAL_SECONDS must be between 0.1 and 60"
             )
         return seconds
 

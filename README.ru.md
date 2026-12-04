@@ -140,6 +140,36 @@ Anti-spam и decline cooldown рассчитываются в `VPNExtensionServi
 | `VPN_DURATION_DAYS` | `7` | Срок выдачи нового VPN-клиента |
 | `CLIENT_LIMIT_INTERVAL_SECONDS` | `300` | Интервал фоновой проверки лимитов, минимум 30 секунд |
 
+### Операционные логи в Telegram
+
+Пересылка логов по умолчанию выключена.
+
+| Переменная | По умолчанию | Назначение |
+|---|---:|---|
+| `TELEGRAM_LOG_ENABLED` | `false` | Включает пересылку логов приложения |
+| `TELEGRAM_LOG_ADMIN_ID` | `BOT_ADMIN_ID` | Отдельный получатель; пустое значение использует админа бота |
+| `TELEGRAM_LOG_LEVEL` | `ERROR` | Минимальный уровень: `WARNING`, `ERROR` или `CRITICAL` |
+| `TELEGRAM_LOG_QUEUE_MAX` | `50` | Максимум невышедших записей в памяти |
+| `TELEGRAM_LOG_DEDUPE_SECONDS` | `300` | TTL подавления одинаковых записей |
+| `TELEGRAM_LOG_MAX_LENGTH` | `3900` | Максимальная длина одного Telegram-сообщения |
+| `TELEGRAM_LOG_SEND_INTERVAL_SECONDS` | `1` | Задержка между отправками логов |
+
+Пример:
+
+```ini
+TELEGRAM_LOG_ENABLED=true
+TELEGRAM_LOG_ADMIN_ID=
+TELEGRAM_LOG_LEVEL=ERROR
+TELEGRAM_LOG_QUEUE_MAX=50
+TELEGRAM_LOG_DEDUPE_SECONDS=300
+TELEGRAM_LOG_MAX_LENGTH=3900
+TELEGRAM_LOG_SEND_INTERVAL_SECONDS=1
+```
+
+Логи отправляются через асинхронную очередь и не блокируют event loop бота.
+Одинаковые записи дедуплицируются, переполнение очереди обрабатывается без
+падения бота, а основные токены и пароли маскируются перед отправкой.
+
 Актуальное имя переменной воркера: `CLIENT_LIMIT_INTERVAL_SECONDS`.
 Переменная `XUI_WORKER_INTERVAL` в текущей реализации не поддерживается.
 

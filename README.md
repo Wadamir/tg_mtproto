@@ -138,6 +138,36 @@ through the admin/menu report and inline request buttons.
 | `VPN_DURATION_DAYS` | `7` | Initial VPN registration period |
 | `CLIENT_LIMIT_INTERVAL_SECONDS` | `300` | Limit-worker interval; minimum `30` seconds |
 
+### Telegram Operational Logs
+
+Telegram log forwarding is disabled by default.
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `TELEGRAM_LOG_ENABLED` | `false` | Enables forwarding of application logs |
+| `TELEGRAM_LOG_ADMIN_ID` | `BOT_ADMIN_ID` | Optional separate recipient; falls back to the bot admin |
+| `TELEGRAM_LOG_LEVEL` | `ERROR` | Minimum level: `WARNING`, `ERROR`, or `CRITICAL` |
+| `TELEGRAM_LOG_QUEUE_MAX` | `50` | Maximum unsent log entries kept in memory |
+| `TELEGRAM_LOG_DEDUPE_SECONDS` | `300` | TTL for suppressing identical log entries |
+| `TELEGRAM_LOG_MAX_LENGTH` | `3900` | Maximum length of one Telegram log message |
+| `TELEGRAM_LOG_SEND_INTERVAL_SECONDS` | `1` | Delay between forwarded log messages |
+
+Example:
+
+```ini
+TELEGRAM_LOG_ENABLED=true
+TELEGRAM_LOG_ADMIN_ID=
+TELEGRAM_LOG_LEVEL=ERROR
+TELEGRAM_LOG_QUEUE_MAX=50
+TELEGRAM_LOG_DEDUPE_SECONDS=300
+TELEGRAM_LOG_MAX_LENGTH=3900
+TELEGRAM_LOG_SEND_INTERVAL_SECONDS=1
+```
+
+Forwarded logs use an asynchronous queue and do not block the bot event loop.
+Identical entries are deduplicated, queue overflow is dropped safely, and
+common bot/API credentials are redacted before sending.
+
 `XUI_WORKER_INTERVAL` is not a supported setting in the current implementation.
 Use `CLIENT_LIMIT_INTERVAL_SECONDS`.
 
