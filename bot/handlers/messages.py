@@ -1,4 +1,6 @@
 import logging
+from datetime import datetime, timedelta, timezone
+from html import escape
 
 import aiohttp
 from aiogram import F, Router
@@ -6,15 +8,40 @@ from aiogram.fsm.context import FSMContext
 from aiogram.filters import StateFilter
 from aiogram.types import Message
 
+from bot.admin.access import is_privileged
+from bot.admin.commands import (
+    handle_admin_stats,
+    handle_admin_system,
+    handle_admin_users,
+)
+from bot.config.settings import settings
 from bot.i18n import text
+from bot.keyboards.main import (
+    admin_command_keyboard,
+    admin_user_keyboard,
+    command_keyboard,
+    language_keyboard,
+    moderator_command_keyboard,
+    moderator_user_keyboard,
+    vpn_extension_keyboard,
+    vpn_recreate_keyboard,
+    vpn_reissue_keyboard,
+    vpn_extension_requests_keyboard,
+)
+from bot.moderator.commands import (
+    handle_moderator_stats,
+    handle_moderator_system,
+    handle_moderator_users,
+)
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIServiceError
 from bot.utils.telegram_retry import retry_telegram_call
-from bot.utils.time_utils import format_remaining_text
 from bot.user.commands import (
     AdminMessageStates,
     _ensure_registered,
+    _report_name,
     _vpn_qr_image,
+    _vpn_registration_expiry,
     _vpn_xui_service,
     handle_register,
     handle_start,
