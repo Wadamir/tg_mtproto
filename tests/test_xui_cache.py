@@ -6,6 +6,19 @@ from bot.services.xui import XUIService
 
 
 class XUIClientCacheTests(unittest.IsolatedAsyncioTestCase):
+    async def test_session_is_reused_and_closed(self):
+        xui = XUIService(
+            panel_url="https://127.0.0.1:8443/panel/",
+            api_token="test",
+        )
+
+        first = await xui._get_session()
+        second = await xui._get_session()
+
+        self.assertIs(first, second)
+        await xui.close()
+        self.assertTrue(first.closed)
+
     async def test_repeated_usage_calls_use_cache(self):
         xui = XUIService(
             panel_url="https://127.0.0.1:8443/panel/",
@@ -59,7 +72,7 @@ class XUIClientCacheTests(unittest.IsolatedAsyncioTestCase):
         )
 
         await xui.list_client_usage()
-        xui._invalidate_clients_cache()
+        await xui._invalidate_clients_cache()
         refreshed = await xui.list_client_usage()
 
         self.assertEqual(refreshed, [{"id": "uuid-2"}])

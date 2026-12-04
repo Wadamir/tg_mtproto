@@ -70,10 +70,38 @@ class XUIService:
         self._clients_cache: list[dict] | None = None
         self._clients_cache_at: float | None = None
         self._clients_cache_lock = asyncio.Lock()
+        self._session: aiohttp.ClientSession | None = None
+        self._session_lock = asyncio.Lock()
 
-    def _invalidate_clients_cache(self) -> None:
-        self._clients_cache = None
-        self._clients_cache_at = None
+    async def _get_session(self) -> aiohttp.ClientSession:
+        async with self._session_lock:
+            if self._session is None or self._session.closed:
+                ssl_context = None
+                if not self.verify_ssl:
+                    ssl_context = ssl.create_default_context()
+                    ssl_context.check_hostname = False
+                    ssl_context.verify_mode = ssl.CERT_NONE
+                connector = aiohttp.TCPConnector(
+                    ssl=ssl_context,
+                    limit=100,
+                )
+                self._session = aiohttp.ClientSession(
+                    connector=connector,
+                    connector_owner=True,
+                    timeout=aiohttp.ClientTimeout(total=20),
+                )
+            return self._session
+
+    async def close(self) -> None:
+        async with self._session_lock:
+            if self._session is not None and not self._session.closed:
+                await self._session.close()
+            self._session = None
+
+    async def _invalidate_clients_cache(self) -> None:
+        async with self._clients_cache_lock:
+            self._clients_cache = None
+            self._clients_cache_at = None
 
     @staticmethod
     def build_client_comment(
@@ -108,38 +136,27 @@ class XUIService:
         return headers
 
     async def verify_connection(self) -> None:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            logger.info(
-                "3X-UI startup check: panel_url=%s verify_ssl=%s",
-                self.panel_url,
-                self.verify_ssl,
-            )
-            try:
-                await self._discover_base_path(session)
-            except aiohttp.ClientError as exc:
-                raise XUIServiceError(
-                    "Could not connect to 3X-UI. Check XUI_ACCESS_URL."
-                ) from exc
-            logger.info(
-                "3X-UI startup check: panel page reachable at %s [success]",
-                self.panel_url,
-            )
-            if self.api_token:
-                await self._verify_api_token(session)
-            else:
-                await self._login(session)
-            await self._verify_client_groups(session)
+        session = await self._get_session()
+        logger.info(
+            "3X-UI startup check: panel_url=%s verify_ssl=%s",
+            self.panel_url,
+            self.verify_ssl,
+        )
+        try:
+            await self._discover_base_path(session)
+        except aiohttp.ClientError as exc:
+            raise XUIServiceError(
+                "Could not connect to 3X-UI. Check XUI_ACCESS_URL."
+            ) from exc
+        logger.info(
+            "3X-UI startup check: panel page reachable at %s [success]",
+            self.panel_url,
+        )
+        if self.api_token:
+            await self._verify_api_token(session)
+        else:
+            await self._login(session)
+        await self._verify_client_groups(session)
 
     async def _verify_client_groups(
         self,
@@ -266,56 +283,45 @@ class XUIService:
         duration_days: int,
         remaining_ms: int | None = None,
     ) -> dict:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
+        inbound = await self._get_inbound(session)
 
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            await self._discover_base_path(session)
-            if not self.api_token:
-                await self._login(session)
-            inbound = await self._get_inbound(session)
-
-            client_id = str(uuid.uuid4())
-            registration_date = registered_at[:10]
-            email = f"tg_{telegram_id}_{registration_date}"
-            issued_at_dt = datetime.strptime(
-                issued_at,
-                "%Y-%m-%d %H:%M:%S UTC",
-            ).replace(tzinfo=timezone.utc)
-            expires_at_dt = (
-                issued_at_dt + timedelta(milliseconds=remaining_ms)
-                if remaining_ms is not None
-                else issued_at_dt + timedelta(days=duration_days)
-            )
-            await self._add_client(
-                session,
-                inbound,
-                client_id,
-                email,
+        client_id = str(uuid.uuid4())
+        registration_date = registered_at[:10]
+        email = f"tg_{telegram_id}_{registration_date}"
+        issued_at_dt = datetime.strptime(
+            issued_at,
+            "%Y-%m-%d %H:%M:%S UTC",
+        ).replace(tzinfo=timezone.utc)
+        expires_at_dt = (
+            issued_at_dt + timedelta(milliseconds=remaining_ms)
+            if remaining_ms is not None
+            else issued_at_dt + timedelta(days=duration_days)
+        )
+        await self._add_client(
+            session,
+            inbound,
+            client_id,
+            email,
+            telegram_id,
+            int(expires_at_dt.timestamp() * 1000),
+            self.build_client_comment(
                 telegram_id,
-                int(expires_at_dt.timestamp() * 1000),
-                self.build_client_comment(
-                    telegram_id,
-                    first_name,
-                    last_name,
-                    username,
-                ),
+                first_name,
+                last_name,
+                username,
+            ),
+        )
+        if self.free_group:
+            await self._add_client_to_group(
+                session,
+                [email],
+                self.free_group,
             )
-            if self.free_group:
-                await self._add_client_to_group(
-                    session,
-                    [email],
-                    self.free_group,
-                )
-            links = await self.get_client_links(email)
+        links = await self.get_client_links(email)
 
         payload = links[0] if links else self._build_uri(
             inbound,
@@ -323,7 +329,7 @@ class XUIService:
             email,
             first_name,
         )
-        self._invalidate_clients_cache()
+        await self._invalidate_clients_cache()
         qr_directory = Path(storage_path).parent / "qrcodes"
         qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
         await asyncio.to_thread(save_qr_payload, payload, qr_path)
@@ -563,13 +569,15 @@ class XUIService:
 
     async def list_client_usage(self) -> list[dict]:
         now = time.monotonic()
+        cached = self._clients_cache
+        cached_at = self._clients_cache_at
         if (
-            self._clients_cache is not None
-            and self._clients_cache_at is not None
-            and now - self._clients_cache_at
+            cached is not None
+            and cached_at is not None
+            and now - cached_at
             < self.clients_cache_ttl_seconds
         ):
-            return list(self._clients_cache)
+            return list(cached)
 
         async with self._clients_cache_lock:
             now = time.monotonic()
@@ -587,37 +595,26 @@ class XUIService:
             return list(clients)
 
     async def _fetch_client_usage(self) -> list[dict]:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            url = self.panel_url + "panel/api/clients/list"
-            async with session.get(
-                url,
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                }),
-            ) as response:
-                text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not read 3X-UI clients, HTTP {response.status}: "
-                        f"{text[:500]}"
-                    )
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid clients/list JSON"
-                    ) from exc
+        session = await self._get_session()
+        url = self.panel_url + "panel/api/clients/list"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not read 3X-UI clients, HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid clients/list JSON"
+                ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
@@ -667,42 +664,31 @@ class XUIService:
         return None
 
     async def get_client_links(self, email: str) -> list[str]:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
 
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            await self._discover_base_path(session)
-            if not self.api_token:
-                await self._login(session)
-
-            encoded_email = quote(email, safe="")
-            url = self.panel_url + f"panel/api/clients/links/{encoded_email}"
-            async with session.get(
-                url,
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                }),
-            ) as response:
-                response_text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not read 3X-UI client links, HTTP "
-                        f"{response.status}: {response_text[:500]}"
-                    )
-                try:
-                    data = json.loads(response_text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid client links JSON"
-                    ) from exc
+        encoded_email = quote(email, safe="")
+        url = self.panel_url + f"panel/api/clients/links/{encoded_email}"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            response_text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not read 3X-UI client links, HTTP "
+                    f"{response.status}: {response_text[:500]}"
+                )
+            try:
+                data = json.loads(response_text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid client links JSON"
+                ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
@@ -723,41 +709,30 @@ class XUIService:
         ]
 
     async def list_client_groups(self) -> list[dict]:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
 
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            await self._discover_base_path(session)
-            if not self.api_token:
-                await self._login(session)
-
-            url = self.panel_url + "panel/api/clients/groups"
-            async with session.get(
-                url,
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                }),
-            ) as response:
-                text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not read 3X-UI client groups, HTTP "
-                        f"{response.status}: {text[:500]}"
-                    )
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid client groups JSON"
-                    ) from exc
+        url = self.panel_url + "panel/api/clients/groups"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not read 3X-UI client groups, HTTP "
+                    f"{response.status}: {text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid client groups JSON"
+                ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
@@ -767,41 +742,30 @@ class XUIService:
         return data.get("obj") or []
 
     async def list_inbounds(self) -> list[dict]:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
 
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            await self._discover_base_path(session)
-            if not self.api_token:
-                await self._login(session)
-
-            url = self.panel_url + "panel/api/inbounds/list"
-            async with session.get(
-                url,
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                }),
-            ) as response:
-                text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not read 3X-UI inbounds, HTTP {response.status}: "
-                        f"{text[:500]}"
-                    )
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid inbounds/list JSON"
-                    ) from exc
+        url = self.panel_url + "panel/api/inbounds/list"
+        async with session.get(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not read 3X-UI inbounds, HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid inbounds/list JSON"
+                ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
@@ -811,46 +775,35 @@ class XUIService:
         return data.get("obj") or []
 
     async def delete_client(self, email: str) -> None:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
-
         encoded_email = quote(email, safe="")
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            url = self.panel_url + f"panel/api/clients/del/{encoded_email}"
-            async with session.post(
-                url,
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                    "Content-Type": "application/json",
-                }),
-            ) as response:
-                text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not delete 3X-UI client, HTTP {response.status}: "
-                        f"{text[:500]}"
-                    )
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid clients/del JSON"
-                    ) from exc
+        session = await self._get_session()
+        url = self.panel_url + f"panel/api/clients/del/{encoded_email}"
+        async with session.post(
+            url,
+            headers=self._request_headers({
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            }),
+        ) as response:
+            text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not delete 3X-UI client, HTTP {response.status}: "
+                    f"{text[:500]}"
+                )
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid clients/del JSON"
+                ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
                 f"Could not delete 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
-        self._invalidate_clients_cache()
+        await self._invalidate_clients_cache()
 
     async def extend_client(
         self,
@@ -859,91 +812,80 @@ class XUIService:
         expiry_time_ms: int,
         comment: str,
     ) -> None:
-        ssl_context = None
-        if not self.verify_ssl:
-            ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
 
-        connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(
-            connector=connector,
-            connector_owner=True,
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as session:
-            await self._discover_base_path(session)
-            if not self.api_token:
-                await self._login(session)
+        inbound = await self._get_inbound(session)
+        raw_settings = inbound.get("settings", "{}")
+        try:
+            inbound_settings = (
+                json.loads(raw_settings)
+                if isinstance(raw_settings, str)
+                else raw_settings or {}
+            )
+        except json.JSONDecodeError as exc:
+            raise XUIServiceError(
+                "Could not decode 3X-UI inbound settings"
+            ) from exc
+        if not isinstance(inbound_settings, dict):
+            raise XUIServiceError(
+                "3X-UI returned invalid inbound settings"
+            )
 
-            inbound = await self._get_inbound(session)
-            raw_settings = inbound.get("settings", "{}")
-            try:
-                inbound_settings = (
-                    json.loads(raw_settings)
-                    if isinstance(raw_settings, str)
-                    else raw_settings or {}
+        clients = inbound_settings.get("clients", [])
+        client = next(
+            (
+                item
+                for item in clients
+                if str(item.get("id") or item.get("password") or "") == client_id
+                or str(item.get("email") or "") == client_id
+            ),
+            None,
+        )
+        if client is None:
+            client = await self.get_client_state(client_id, 0)
+        if client is None:
+            raise XUIServiceError("The 3X-UI client was not found")
+
+        email = str(client.get("email") or "").strip()
+        if not email:
+            raise XUIServiceError("The 3X-UI client has no email")
+
+        encoded_email = quote(email, safe="")
+        url = self.panel_url + f"panel/api/clients/update/{encoded_email}"
+        async with session.post(
+            url,
+            json={
+                "email": email,
+                "expiryTime": expiry_time_ms,
+                "comment": comment,
+            },
+            headers=self._request_headers({
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            }),
+        ) as response:
+            response_text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not extend 3X-UI client, HTTP "
+                    f"{response.status}: {response_text[:500]}"
                 )
+            try:
+                data = json.loads(response_text)
             except json.JSONDecodeError as exc:
                 raise XUIServiceError(
-                    "Could not decode 3X-UI inbound settings"
+                    "3X-UI returned invalid updateClient JSON"
                 ) from exc
-            if not isinstance(inbound_settings, dict):
-                raise XUIServiceError(
-                    "3X-UI returned invalid inbound settings"
-                )
-
-            clients = inbound_settings.get("clients", [])
-            client = next(
-                (
-                    item
-                    for item in clients
-                    if str(item.get("id") or item.get("password") or "") == client_id
-                    or str(item.get("email") or "") == client_id
-                ),
-                None,
-            )
-            if client is None:
-                client = await self.get_client_state(client_id, 0)
-            if client is None:
-                raise XUIServiceError("The 3X-UI client was not found")
-
-            email = str(client.get("email") or "").strip()
-            if not email:
-                raise XUIServiceError("The 3X-UI client has no email")
-
-            encoded_email = quote(email, safe="")
-            url = self.panel_url + f"panel/api/clients/update/{encoded_email}"
-            async with session.post(
-                url,
-                json={
-                    "email": email,
-                    "expiryTime": expiry_time_ms,
-                    "comment": comment,
-                },
-                headers=self._request_headers({
-                    "Accept": "application/json",
-                    "Content-Type": "application/json",
-                }),
-            ) as response:
-                response_text = await response.text()
-                if response.status != 200:
-                    raise XUIServiceError(
-                        f"Could not extend 3X-UI client, HTTP "
-                        f"{response.status}: {response_text[:500]}"
-                    )
-                try:
-                    data = json.loads(response_text)
-                except json.JSONDecodeError as exc:
-                    raise XUIServiceError(
-                        "3X-UI returned invalid updateClient JSON"
-                    ) from exc
 
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
                 f"Could not extend 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
-        self._invalidate_clients_cache()
+        await self._invalidate_clients_cache()
 
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
         data = None
