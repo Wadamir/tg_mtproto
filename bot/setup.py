@@ -28,8 +28,6 @@ def setup_bot() -> tuple[Bot, Dispatcher]:
         settings.db_path,
         vpn_duration_days=settings.vpn_duration_days,
     )
-    database.initialize()
-    logger.info("Database initialized at %s [success]", settings.db_path)
     user_repository = UserRepository(database)
 
     xui_service = XUIService(
@@ -63,6 +61,7 @@ def setup_bot() -> tuple[Bot, Dispatcher]:
         xui_service=xui_service,
         vpn_extension_service=vpn_extension_service,
         report_service=report_service,
+        database=database,
     )
 
     dp.include_router(admin_commands_router)

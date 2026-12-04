@@ -30,6 +30,9 @@ async def main():
     try:
         bot, dp = setup_bot()
         xui = dp.workflow_data["xui_service"]
+        database = dp.workflow_data["database"]
+        await asyncio.to_thread(database.initialize)
+        logger.info("Database initialized at %s [success]", settings.db_path)
 
         if settings.telegram_log_enabled:
             log_admin_id = (
