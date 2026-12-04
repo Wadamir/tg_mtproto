@@ -73,6 +73,51 @@ make update
 
 ---
 
+## `/start` and Interactive Menu
+
+`/start` is not limited to sending a welcome message. The bot now uses the user's
+stored role and language to build an interactive keyboard:
+
+- regular users receive the main user menu;
+- moderators receive moderator commands and reports;
+- the primary administrator receives admin commands plus role-switch controls;
+- a new user is registered in SQLite and receives language-selection options;
+- an existing user gets the `welcome_back` message and the role-specific menu.
+
+The `My VPN` button performs a live profile refresh. It checks the 3X-UI client,
+compares the current subscription payload with `vpn_registrations.qr_payload`,
+reuses an unchanged QR file, and only regenerates and caches a new QR in a
+worker thread when the live payload has changed.
+
+---
+
+## Extension and Reissue Requests
+
+Users can request:
+
+- an extension of the active VPN registration;
+- a QR/re-registration reissue when the existing flow requires a new client.
+
+Extension requests have two time protections:
+
+- an approved or pending request cannot be recreated more than once per hour;
+- after a decline, the next request is blocked for 24 hours.
+
+The decline cooldown and anti-spam interval are calculated by
+`VPNExtensionService`. Request states are stored in SQLite:
+
+- `pending`;
+- `processing`;
+- `approved`;
+- `declined`.
+
+When an administrator approves an extension, the request is atomically claimed
+with `pending -> processing` before the 3X-UI API call. A second admin receives
+`ExtensionRequestConflict`, so parallel clicks cannot extend the key twice.
+
+Pending extension and reissue requests are available to privileged users
+through the admin/menu report and inline request buttons.
+
 ## Environment Variables
 
 ### Telegram
@@ -93,6 +138,13 @@ make update
 | `VPN_DURATION_DAYS` | `7` | Initial VPN registration period |
 | `CLIENT_LIMIT_INTERVAL_SECONDS` | `300` | Limit-worker interval; minimum `30` seconds |
 
+`XUI_WORKER_INTERVAL` is not a supported setting in the current implementation.
+Use `CLIENT_LIMIT_INTERVAL_SECONDS`.
+
+```ini
+CLIENT_LIMIT_INTERVAL_SECONDS=300
+```
+
 ### Telegram Stars
 
 | Variable | Default |
@@ -112,6 +164,23 @@ make update
 | `XUI_EXPAND_4` | `720` |
 
 Values are hours.
+
+Configure donation and extension options as separate variables:
+
+```ini
+DONATION_1=10
+DONATION_2=100
+DONATION_3=500
+DONATION_4=1000
+
+XUI_EXPAND_1=1
+XUI_EXPAND_2=24
+XUI_EXPAND_3=168
+XUI_EXPAND_4=720
+```
+
+The settings module converts `XUI_EXPAND_*` into an `allowed_hours` tuple and
+`DONATION_*` into a deduplicated `donation_amounts` tuple.
 
 ### 3X-UI
 
@@ -467,6 +536,10 @@ storage/db/bot.sqlite3
 - use moderator-specific controls.
 
 Moderators are configured in `BOT_MODERATOR_IDS`.
+
+Moderator access includes supported statistics and reports, but role-sensitive
+operations should be guarded by the shared access helpers in
+`bot/admin/access.py` rather than hardcoding only `BOT_ADMIN_ID`.
 
 ### Administrator
 
