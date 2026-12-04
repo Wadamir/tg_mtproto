@@ -16,6 +16,18 @@ import qrcode
 logger = logging.getLogger(__name__)
 
 
+def save_qr_payload(payload: str, qr_path: Path) -> None:
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(payload)
+    qr.make(fit=True)
+    qr.make_image().save(qr_path)
+
+
 class XUIServiceError(RuntimeError):
     pass
 
@@ -294,7 +306,7 @@ class XUIService:
         qr_directory = Path(storage_path).parent / "qrcodes"
         qr_directory.mkdir(parents=True, exist_ok=True)
         qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
-        qrcode.make(payload).save(qr_path)
+        save_qr_payload(payload, qr_path)
 
         return {
             "xui_inbound_id": int(inbound["id"]),
