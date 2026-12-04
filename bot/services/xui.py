@@ -5,6 +5,7 @@ import ssl
 import uuid
 import socket
 import re
+import time
 from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
@@ -48,6 +49,7 @@ class XUIService:
         verify_ssl: bool = False,
         api_token: str | None = None,
         limit_hwid: int | None = None,
+        clients_cache_ttl_seconds: float = 20.0,
     ):
         self.panel_url = panel_url.rstrip("/") + "/"
         self.username = username
@@ -61,6 +63,17 @@ class XUIService:
         self.verify_ssl = verify_ssl
         self.limit_hwid = limit_hwid
         self.csrf_token: str | None = None
+        self.clients_cache_ttl_seconds = max(
+            0.0,
+            float(clients_cache_ttl_seconds),
+        )
+        self._clients_cache: list[dict] | None = None
+        self._clients_cache_at: float | None = None
+        self._clients_cache_lock = asyncio.Lock()
+
+    def _invalidate_clients_cache(self) -> None:
+        self._clients_cache = None
+        self._clients_cache_at = None
 
     @staticmethod
     def build_client_comment(
@@ -310,6 +323,7 @@ class XUIService:
             email,
             first_name,
         )
+        self._invalidate_clients_cache()
         qr_directory = Path(storage_path).parent / "qrcodes"
         qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
         await asyncio.to_thread(save_qr_payload, payload, qr_path)
@@ -548,6 +562,31 @@ class XUIService:
         return [self.panel_url.rstrip("/") + "/"]
 
     async def list_client_usage(self) -> list[dict]:
+        now = time.monotonic()
+        if (
+            self._clients_cache is not None
+            and self._clients_cache_at is not None
+            and now - self._clients_cache_at
+            < self.clients_cache_ttl_seconds
+        ):
+            return list(self._clients_cache)
+
+        async with self._clients_cache_lock:
+            now = time.monotonic()
+            if (
+                self._clients_cache is not None
+                and self._clients_cache_at is not None
+                and now - self._clients_cache_at
+                < self.clients_cache_ttl_seconds
+            ):
+                return list(self._clients_cache)
+
+            clients = await self._fetch_client_usage()
+            self._clients_cache = clients
+            self._clients_cache_at = time.monotonic()
+            return list(clients)
+
+    async def _fetch_client_usage(self) -> list[dict]:
         ssl_context = None
         if not self.verify_ssl:
             ssl_context = ssl.create_default_context()
@@ -811,6 +850,7 @@ class XUIService:
                 f"Could not delete 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
+        self._invalidate_clients_cache()
 
     async def extend_client(
         self,
@@ -903,6 +943,7 @@ class XUIService:
                 f"Could not extend 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
+        self._invalidate_clients_cache()
 
     async def _get_inbound(self, session: aiohttp.ClientSession) -> dict:
         data = None

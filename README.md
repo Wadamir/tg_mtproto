@@ -228,6 +228,7 @@ The settings module converts `XUI_EXPAND_*` into an `allowed_hours` tuple and
 | `XUI_VIP_GROUP` | Reserved VIP-user group |
 | `XUI_VERIFY_SSL` | Verify the panel TLS certificate |
 | `XUI_LIMIT_HWID` | Maximum simultaneous HWID/IPs for new clients |
+| `XUI_CLIENTS_CACHE_TTL_SECONDS` | Client-list cache TTL in seconds; default `20`, `0` disables cache |
 
 Example:
 

@@ -44,6 +44,9 @@ def setup_bot() -> tuple[Bot, Dispatcher]:
         vip_group=settings.xui_vip_group,
         verify_ssl=settings.xui_verify_ssl,
         limit_hwid=settings.xui_limit_hwid,
+        clients_cache_ttl_seconds=(
+            settings.xui_clients_cache_ttl_seconds
+        ),
     )
     vpn_extension_service = VPNExtensionService(
         user_repository=user_repository,

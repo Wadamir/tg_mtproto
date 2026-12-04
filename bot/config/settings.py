@@ -33,6 +33,10 @@ class Settings(BaseSettings):
         default=300,
         alias="CLIENT_LIMIT_INTERVAL_SECONDS",
     )
+    xui_clients_cache_ttl_seconds: float = Field(
+        default=20.0,
+        alias="XUI_CLIENTS_CACHE_TTL_SECONDS",
+    )
     telegram_log_enabled: bool = Field(
         default=False,
         alias="TELEGRAM_LOG_ENABLED",
@@ -159,6 +163,21 @@ class Settings(BaseSettings):
                 "CLIENT_LIMIT_INTERVAL_SECONDS must be at least 30 seconds"
             )
         return seconds
+
+    @field_validator("xui_clients_cache_ttl_seconds", mode="before")
+    @classmethod
+    def validate_xui_clients_cache_ttl_seconds(cls, value):
+        try:
+            ttl = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "XUI_CLIENTS_CACHE_TTL_SECONDS must be a number"
+            ) from exc
+        if ttl < 0 or ttl > 300:
+            raise ValueError(
+                "XUI_CLIENTS_CACHE_TTL_SECONDS must be between 0 and 300"
+            )
+        return ttl
 
     @field_validator("telegram_log_admin_id", mode="before")
     @classmethod
