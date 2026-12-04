@@ -88,6 +88,7 @@ MESSAGES = {
         "Expiry period: more than one year."
     ),
     "vpn_usage_short": "Open a compatible VPN app (Streisand is recommended), import this QR code or configuration, select the new profile, and press Connect.\n\nFor more information about using VPN, read the “Help” section: /help",
+    "vpn_help_link": "/help",
     "vpn_issued": (
         "VPN configuration issued\n\n"
         "Issued at: {issued_at}\n"
