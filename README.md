@@ -83,11 +83,15 @@ stored role and language to build an interactive keyboard:
 - the primary administrator receives admin commands plus role-switch controls;
 - a new user is registered in SQLite and receives language-selection options;
 - an existing user gets the `welcome_back` message and the role-specific menu.
+  After sending the welcome message, `/start` exits explicitly, so an existing user is not offered language selection again.
 
 The `My VPN` button performs a live profile refresh. It checks the 3X-UI client,
 compares the current subscription payload with `vpn_registrations.qr_payload`,
 reuses an unchanged QR file, and only regenerates and caches a new QR in a
 worker thread when the live payload has changed.
+If the 3X-UI links API returns no valid subscription link during initial
+issuance, `XUIService._build_uri(...)` builds the fallback link from the inbound
+configuration. This method is implemented in `bot/services/xui.py`.
 
 ---
 
@@ -391,6 +395,9 @@ It:
 - closes HTTP sessions and connectors.
 
 Every network operation uses an aiohttp timeout. QR file writes run through `asyncio.to_thread`.
+`XUIService` reuses a lazy-initialized shared `aiohttp.ClientSession` with a TCP
+connection pool (`Keep-Alive`, pool limit `100`) for lower TLS and TCP overhead.
+The session is closed explicitly through `close()`.
 
 #### `VPNExtensionService`
 
@@ -593,7 +600,9 @@ The primary administrator is configured in `BOT_ADMIN_ID`.
 docker compose up -d --build
 ```
 
-The production compose file uses host networking so the container can reach 3X-UI on `127.0.0.1`.
+The production compose file explicitly sets `network_mode: host`, so the container
+shares the host network stack and can reach 3X-UI on `127.0.0.1`. With Bridge
+networking, `127.0.0.1` would refer to the container itself.
 
 ### Development
 
@@ -637,6 +646,10 @@ Compile source files:
 ```bash
 python -m compileall -q bot tests
 ```
+
+`XUI_EXPAND_*` values are validated by Pydantic before bot startup. Non-numeric
+values and values below `1` stop startup with a `Configuration error`;
+extension requests also reject allowed-hour values outside the configured allowlist.
 
 Tests cover:
 
