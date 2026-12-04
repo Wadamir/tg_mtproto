@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import AsyncMock
 
 from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import GetMe
 
 from bot.utils.telegram_retry import retry_telegram_call
 
@@ -16,7 +17,7 @@ class TelegramRetryTests(unittest.IsolatedAsyncioTestCase):
         action.assert_awaited_once_with()
 
     async def test_reraises_last_network_error(self):
-        error = TelegramNetworkError(None, "network unavailable")
+        error = TelegramNetworkError(GetMe(), "network unavailable")
         action = AsyncMock(side_effect=error)
 
         with self.assertRaises(TelegramNetworkError) as raised:

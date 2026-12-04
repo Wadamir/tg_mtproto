@@ -25,4 +25,5 @@ async def retry_telegram_call(action, retries: int = 3, delay: float = 1.0):
             )
             if attempt < retries:
                 await asyncio.sleep(delay * attempt)
+    assert last_error is not None
     raise last_error

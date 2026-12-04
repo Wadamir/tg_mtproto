@@ -20,6 +20,11 @@ from bot.i18n import text
 router = Router()
 
 
+def _sender_id(message: Message) -> int | None:
+    sender = message.from_user
+    return sender.id if sender is not None else None
+
+
 def _admin(
     message: Message,
     user_repository: UserRepository,
@@ -27,7 +32,10 @@ def _admin(
 ) -> bool:
     if not is_privileged(message):
         return False
-    user = user_repository.get(message.from_user.id)
+    sender_id = _sender_id(message)
+    if sender_id is None:
+        return False
+    user = user_repository.get(sender_id)
     if not user:
         return False
     return user.get("active_role") == required_role
@@ -114,7 +122,11 @@ async def handle_admin_system(
         await message.answer(text("en", "admin_access_denied"))
         return
 
-    user = user_repository.get(message.from_user.id)
+    sender_id = _sender_id(message)
+    if sender_id is None:
+        await message.answer(text("en", "admin_access_denied"))
+        return
+    user = user_repository.get(sender_id)
     language = user["language"] if user else "en"
     metrics = await asyncio.to_thread(collect_system_metrics)
     memory = metrics["memory"]
@@ -237,7 +249,11 @@ async def handle_admin_stats(
         await message.answer(text("en", "admin_access_denied"))
         return
 
-    user = user_repository.get(message.from_user.id)
+    sender_id = _sender_id(message)
+    if sender_id is None:
+        await message.answer(text("en", "admin_access_denied"))
+        return
+    user = user_repository.get(sender_id)
     language = user["language"] if user else "ru"
     now_dt = datetime.now(timezone.utc)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S UTC")

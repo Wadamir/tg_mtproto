@@ -1,5 +1,6 @@
 import base64
 import asyncio
+import io
 import json
 import ssl
 import uuid
@@ -13,6 +14,7 @@ from urllib.parse import quote, urlencode, urlparse
 
 import aiohttp
 import qrcode
+from qrcode.constants import ERROR_CORRECT_L
 
 
 logger = logging.getLogger(__name__)
@@ -22,13 +24,15 @@ def save_qr_payload(payload: str, qr_path: Path) -> None:
     qr_path.parent.mkdir(parents=True, exist_ok=True)
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        error_correction=ERROR_CORRECT_L,
         box_size=10,
         border=4,
     )
     qr.add_data(payload)
     qr.make(fit=True)
-    qr.make_image().save(qr_path)
+    buffer = io.BytesIO()
+    qr.make_image().save(buffer)
+    qr_path.write_bytes(buffer.getvalue())
 
 
 class XUIServiceError(RuntimeError):
@@ -82,7 +86,7 @@ class XUIService:
                     ssl_context.check_hostname = False
                     ssl_context.verify_mode = ssl.CERT_NONE
                 connector = aiohttp.TCPConnector(
-                    ssl=ssl_context,
+                    ssl=ssl_context if ssl_context is not None else True,
                     limit=100,
                 )
                 self._session = aiohttp.ClientSession(

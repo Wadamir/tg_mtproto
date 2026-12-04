@@ -45,12 +45,16 @@ def _ensure_registered(
         raise ValueError("Message has no sender")
     registered_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     profile_from_sender = sender is not None and sender.id == owner_id
+    first_name = sender.first_name if sender is not None and profile_from_sender else None
+    last_name = sender.last_name if sender is not None and profile_from_sender else None
+    username = sender.username if sender is not None and profile_from_sender else None
+    language_code = sender.language_code if sender is not None and profile_from_sender else None
     return user_repository.ensure_user_exists(
         telegram_id=owner_id,
-        first_name=sender.first_name if profile_from_sender else None,
-        last_name=sender.last_name if profile_from_sender else None,
-        username=sender.username if profile_from_sender else None,
-        language_code=sender.language_code if profile_from_sender else None,
+        first_name=first_name,
+        last_name=last_name,
+        username=username,
+        language_code=language_code,
         registered_at=registered_at,
     )
 
