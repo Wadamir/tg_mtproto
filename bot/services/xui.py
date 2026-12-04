@@ -1,4 +1,5 @@
 import base64
+import asyncio
 import json
 import ssl
 import uuid
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def save_qr_payload(payload: str, qr_path: Path) -> None:
+    qr_path.parent.mkdir(parents=True, exist_ok=True)
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_L,
@@ -102,6 +104,7 @@ class XUIService:
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(
             connector=connector,
+            connector_owner=True,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as session:
             logger.info(
@@ -257,7 +260,11 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            connector_owner=True,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
@@ -304,9 +311,8 @@ class XUIService:
             first_name,
         )
         qr_directory = Path(storage_path).parent / "qrcodes"
-        qr_directory.mkdir(parents=True, exist_ok=True)
         qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
-        save_qr_payload(payload, qr_path)
+        await asyncio.to_thread(save_qr_payload, payload, qr_path)
 
         return {
             "xui_inbound_id": int(inbound["id"]),
@@ -539,9 +545,7 @@ class XUIService:
         )
 
     def _base_url_candidates(self) -> list[str]:
-        candidates = [self.panel_url.rstrip("/") + "/"]
-        parsed = urlparse(self.panel_url)
-        return candidates
+        return [self.panel_url.rstrip("/") + "/"]
 
     async def list_client_usage(self) -> list[dict]:
         ssl_context = None
@@ -553,6 +557,7 @@ class XUIService:
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(
             connector=connector,
+            connector_owner=True,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as session:
             url = self.panel_url + "panel/api/clients/list"
@@ -632,6 +637,7 @@ class XUIService:
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(
             connector=connector,
+            connector_owner=True,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as session:
             await self._discover_base_path(session)
@@ -685,7 +691,11 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            connector_owner=True,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
@@ -725,7 +735,11 @@ class XUIService:
             ssl_context.verify_mode = ssl.CERT_NONE
 
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            connector_owner=True,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             await self._discover_base_path(session)
             if not self.api_token:
                 await self._login(session)
@@ -766,7 +780,11 @@ class XUIService:
 
         encoded_email = quote(email, safe="")
         connector = aiohttp.TCPConnector(ssl=ssl_context)
-        async with aiohttp.ClientSession(connector=connector) as session:
+        async with aiohttp.ClientSession(
+            connector=connector,
+            connector_owner=True,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
             url = self.panel_url + f"panel/api/clients/del/{encoded_email}"
             async with session.post(
                 url,
@@ -810,6 +828,7 @@ class XUIService:
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         async with aiohttp.ClientSession(
             connector=connector,
+            connector_owner=True,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as session:
             await self._discover_base_path(session)
