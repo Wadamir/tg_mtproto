@@ -377,6 +377,22 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def update_vpn_qr_payload(
+        self,
+        registration_id: int,
+        qr_payload: str,
+    ) -> dict | None:
+        with self.database._connect() as connection:
+            connection.execute(
+                "UPDATE vpn_registrations SET qr_payload = ? WHERE id = ?",
+                (qr_payload, registration_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM vpn_registrations WHERE id = ?",
+                (registration_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def clear_vpn_registration(self, registration_id: int) -> dict | None:
         with self.database._connect() as connection:
             connection.execute(

@@ -114,8 +114,11 @@ def _vpn_registration_expiry(registration: dict) -> datetime | None:
         return None
 
 
-def _vpn_qr_image(registration: dict) -> BufferedInputFile | None:
-    payload = registration.get("qr_payload")
+def _vpn_qr_image(
+    registration: dict,
+    payload_override: str | None = None,
+) -> BufferedInputFile | None:
+    payload = payload_override or registration.get("qr_payload")
     if isinstance(payload, str) and payload:
         buffer = io.BytesIO()
         qrcode.make(payload).save(buffer, format="PNG")
@@ -468,6 +471,7 @@ async def handle_text_menu(
             xui_state_loaded = False
             client_found = False
             xui_lookup_failed = False
+            live_payload = None
             try:
                 xui = _vpn_xui_service()
                 client = await xui.get_client_state(
@@ -477,6 +481,26 @@ async def handle_text_menu(
                 xui_state_loaded = True
                 if client is not None:
                     client_found = True
+                    email = str(
+                        client.get("email")
+                        or client.get("subId")
+                        or client.get("sub_id")
+                        or ""
+                    ).strip()
+                    if email:
+                        try:
+                            links = await xui.get_client_links(email)
+                            if links:
+                                live_payload = links[0]
+                                user_repository.update_vpn_qr_payload(
+                                    registration["id"],
+                                    live_payload,
+                                )
+                        except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                            logger.exception(
+                                "Could not refresh QR payload for Telegram user %s",
+                                message.from_user.id,
+                            )
                     if not bool(client.get("enable", True)):
                         expires_at = datetime.now(timezone.utc)
                         expires_at = expires_at - timedelta(seconds=1)
@@ -508,7 +532,7 @@ async def handle_text_menu(
             if not xui_state_loaded and expires_at is None:
                 expires_at = _vpn_registration_expiry(registration)
             if expires_at is not None and expires_at > datetime.now(timezone.utc):
-                image = _vpn_qr_image(registration)
+                image = _vpn_qr_image(registration, live_payload)
                 if image is not None:
                     now = datetime.now(timezone.utc)
                     remaining_seconds = (expires_at - now).total_seconds()

@@ -283,8 +283,14 @@ class XUIService:
                     [email],
                     self.free_group,
                 )
+            links = await self.get_client_links(email)
 
-        payload = self._build_uri(inbound, client_id, email, first_name)
+        payload = links[0] if links else self._build_uri(
+            inbound,
+            client_id,
+            email,
+            first_name,
+        )
         qr_directory = Path(storage_path).parent / "qrcodes"
         qr_directory.mkdir(parents=True, exist_ok=True)
         qr_path = qr_directory / f"{telegram_id}-{issued_at[:10]}-{uuid.uuid4().hex[:8]}.png"
@@ -603,6 +609,57 @@ class XUIService:
             if tg_id and tg_id == str(telegram_id):
                 return client
         return None
+
+    async def get_client_links(self, email: str) -> list[str]:
+        ssl_context = None
+        if not self.verify_ssl:
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = False
+            ssl_context.verify_mode = ssl.CERT_NONE
+
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as session:
+            await self._discover_base_path(session)
+            if not self.api_token:
+                await self._login(session)
+
+            encoded_email = quote(email, safe="")
+            url = self.panel_url + f"panel/api/clients/links/{encoded_email}"
+            async with session.get(
+                url,
+                headers=self._request_headers({
+                    "Accept": "application/json",
+                }),
+            ) as response:
+                response_text = await response.text()
+                if response.status != 200:
+                    raise XUIServiceError(
+                        f"Could not read 3X-UI client links, HTTP "
+                        f"{response.status}: {response_text[:500]}"
+                    )
+                try:
+                    data = json.loads(response_text)
+                except json.JSONDecodeError as exc:
+                    raise XUIServiceError(
+                        "3X-UI returned invalid client links JSON"
+                    ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not read 3X-UI client links: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+        links = data.get("obj")
+        if not isinstance(links, list):
+            return []
+        return [
+            str(link).strip()
+            for link in links
+            if isinstance(link, str) and link.strip()
+        ]
 
     async def list_client_groups(self) -> list[dict]:
         ssl_context = None
