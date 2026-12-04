@@ -3,6 +3,8 @@ LANGUAGE_NAME = "English"
 LANGUAGE_FLAG = "🇬🇧"
 
 MESSAGES = {
+    "remaining_with_hours": "{hours} h {minutes} min",
+    "remaining_minutes": "{minutes} min",
     "language_flag": LANGUAGE_FLAG,
     "language_name": LANGUAGE_NAME,
     "language_prompt": "Hello! Choose your language:\n\nПривет! Выберите язык:",

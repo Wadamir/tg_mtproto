@@ -196,20 +196,25 @@ class UserRepository:
             cursor = connection.execute(
                 """
                 INSERT INTO vpn_extension_requests (
-                    telegram_id,
-                    vpn_registration_id,
-                    xui_client_id,
-                    requested_at,
-                    status
-                ) VALUES (?, ?, ?, ?, 'pending')
+                    telegram_id, vpn_registration_id, xui_client_id, requested_at, status
+                )
+                SELECT ?, ?, ?, ?, 'pending'
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM vpn_extension_requests
+                    WHERE telegram_id = ? AND status = 'pending'
+                )
                 """,
                 (
                     telegram_id,
                     vpn_registration_id,
                     xui_client_id,
                     requested_at,
+                    telegram_id,
                 ),
             )
+            if cursor.rowcount == 0:
+                return None
             row = connection.execute(
                 "SELECT * FROM vpn_extension_requests WHERE id = ?",
                 (cursor.lastrowid,),
@@ -334,20 +339,25 @@ class UserRepository:
             cursor = connection.execute(
                 """
                 INSERT INTO vpn_reissue_requests (
-                    telegram_id,
-                    vpn_registration_id,
-                    xui_client_id,
-                    requested_at,
-                    status
-                ) VALUES (?, ?, ?, ?, 'pending')
+                    telegram_id, vpn_registration_id, xui_client_id, requested_at, status
+                )
+                SELECT ?, ?, ?, ?, 'pending'
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM vpn_reissue_requests
+                    WHERE telegram_id = ? AND status = 'pending'
+                )
                 """,
                 (
                     telegram_id,
                     vpn_registration_id,
                     xui_client_id,
                     requested_at,
+                    telegram_id,
                 ),
             )
+            if cursor.rowcount == 0:
+                return None
             row = connection.execute(
                 "SELECT * FROM vpn_reissue_requests WHERE id = ?",
                 (cursor.lastrowid,),

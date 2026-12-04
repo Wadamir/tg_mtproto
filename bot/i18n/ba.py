@@ -3,6 +3,8 @@ LANGUAGE_NAME = "Башҡортса"
 LANGUAGE_FLAG = "🏴‍☠️"
 
 MESSAGES = {
+    "remaining_with_hours": "{hours} сәғ {minutes} мин",
+    "remaining_minutes": "{minutes} мин",
     "language_flag": LANGUAGE_FLAG,
     "language_name": LANGUAGE_NAME,
     "language_prompt": "Сәлам! Телде һайлағыҙ:\n\nHello! Choose your language:\n\nПривет! Выберите язык:",

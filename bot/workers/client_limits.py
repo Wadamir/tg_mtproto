@@ -28,20 +28,22 @@ def _is_limit_reached(client: dict) -> tuple[bool, int, int, str]:
 async def run_client_limit_worker(
     repository: UserRepository,
     interval_seconds: int = 300,
+    xui: XUIService | None = None,
 ) -> None:
-    xui = XUIService(
-        panel_url=settings.xui_panel_url,
-        host_header=settings.xui_panel_host_header,
-        api_token=settings.xui_api_token,
-        username=settings.xui_username,
-        password=settings.xui_pwd,
-        inbound_id=settings.xui_inbound_id,
-        free_group=settings.xui_free_group,
-        paid_group=settings.xui_paid_group,
-        vip_group=settings.xui_vip_group,
-        verify_ssl=settings.xui_verify_ssl,
-        limit_hwid=settings.xui_limit_hwid,
-    )
+    if xui is None:
+        xui = XUIService(
+            panel_url=settings.xui_panel_url,
+            host_header=settings.xui_panel_host_header,
+            api_token=settings.xui_api_token,
+            username=settings.xui_username,
+            password=settings.xui_pwd,
+            inbound_id=settings.xui_inbound_id,
+            free_group=settings.xui_free_group,
+            paid_group=settings.xui_paid_group,
+            vip_group=settings.xui_vip_group,
+            verify_ssl=settings.xui_verify_ssl,
+            limit_hwid=settings.xui_limit_hwid,
+        )
 
     while True:
         try:

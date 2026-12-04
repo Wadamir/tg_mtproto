@@ -1,3 +1,1 @@
-from bot.handlers import callbacks
-
-__all__ = ["callbacks"]
+__all__ = ["admin_callbacks", "callbacks", "user_callbacks"]
