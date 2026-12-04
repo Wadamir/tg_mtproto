@@ -48,6 +48,23 @@ class XUIService:
         self.limit_hwid = limit_hwid
         self.csrf_token: str | None = None
 
+    @staticmethod
+    def build_client_comment(
+        telegram_id: int,
+        first_name: str | None,
+        last_name: str | None,
+        username: str | None,
+    ) -> str:
+        name = " ".join(
+            part.strip()
+            for part in (first_name, last_name)
+            if part and part.strip()
+        )
+        nickname = f"@{username}" if username else str(telegram_id)
+        if name:
+            return f"{name} | {nickname}"
+        return nickname
+
     def _request_headers(
         self,
         extra: dict[str, str] | None = None,
@@ -213,6 +230,8 @@ class XUIService:
         self,
         telegram_id: int,
         first_name: str | None,
+        last_name: str | None,
+        username: str | None,
         registered_at: str,
         storage_path: str,
         issued_at: str,
@@ -246,6 +265,12 @@ class XUIService:
                 email,
                 telegram_id,
                 int(expires_at_dt.timestamp() * 1000),
+                self.build_client_comment(
+                    telegram_id,
+                    first_name,
+                    last_name,
+                    username,
+                ),
             )
             if self.free_group:
                 await self._add_client_to_group(
@@ -696,6 +721,7 @@ class XUIService:
         inbound_id: int,
         client_id: str,
         expiry_time_ms: int,
+        comment: str,
     ) -> None:
         ssl_context = None
         if not self.verify_ssl:
@@ -755,6 +781,7 @@ class XUIService:
                 json={
                     "email": email,
                     "expiryTime": expiry_time_ms,
+                    "comment": comment,
                 },
                 headers=self._request_headers({
                     "Accept": "application/json",
@@ -852,6 +879,7 @@ class XUIService:
         email: str,
         telegram_id: int,
         expiry_time_ms: int,
+        comment: str,
     ) -> None:
         protocol = inbound.get("protocol", "").lower()
         if protocol == "vless":
@@ -865,6 +893,7 @@ class XUIService:
                 "tgId": telegram_id,
                 "expiryTime": expiry_time_ms,
                 "subId": email,
+                "comment": comment,
             }
         elif protocol == "vmess":
             client = {
@@ -876,6 +905,7 @@ class XUIService:
                 "tgId": telegram_id,
                 "expiryTime": expiry_time_ms,
                 "subId": email,
+                "comment": comment,
             }
         elif protocol == "trojan":
             client = {
@@ -887,6 +917,7 @@ class XUIService:
                 "tgId": telegram_id,
                 "expiryTime": expiry_time_ms,
                 "subId": email,
+                "comment": comment,
             }
         else:
             raise XUIServiceError(

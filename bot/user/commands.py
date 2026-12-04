@@ -250,6 +250,8 @@ async def handle_register(
         registration = await xui.create_registration(
             telegram_id=owner_id,
             first_name=user["first_name"],
+            last_name=user["last_name"],
+            username=user["username"],
             registered_at=user["registered_at"],
             storage_path=settings.db_path,
             issued_at=issued_at,
@@ -539,7 +541,9 @@ async def handle_text_menu(
                         ):
                             reply_markup = None
                         elif (
-                            latest_extension_at is None
+                            latest_extension is None
+                            or latest_extension["status"] == "approved"
+                            or latest_extension_at is None
                             or latest_extension_at + timedelta(hours=1) <= now
                         ):
                             reply_markup = vpn_extension_keyboard(language)
@@ -567,7 +571,12 @@ async def handle_text_menu(
                             "vpn_extension_declined_wait",
                             remaining=f"{hours} ч {minutes} мин",
                         )
-                    if remaining_seconds < 86400 and latest_extension_at is not None:
+                    if (
+                        remaining_seconds < 86400
+                        and latest_extension is not None
+                        and latest_extension["status"] != "approved"
+                        and latest_extension_at is not None
+                    ):
                         if latest_extension_at + timedelta(hours=1) > now:
                             caption += "\n\n" + text(
                                 language,
@@ -632,13 +641,17 @@ async def handle_text_menu(
                 elif (
                     client_found
                     and (
-                        latest_extension_at is None
+                        latest_extension is None
+                        or latest_extension["status"] == "approved"
+                        or latest_extension_at is None
                         or latest_extension_at + timedelta(hours=1) <= now
                     )
                 ):
                     reply_markup = vpn_extension_keyboard(language)
                 elif (
                     client_found
+                    and latest_extension is not None
+                    and latest_extension["status"] != "approved"
                     and latest_extension_at is not None
                     and latest_extension_at + timedelta(hours=1) > now
                 ):

@@ -106,7 +106,7 @@ MESSAGES = {
         "Һоратыу ебәрелде: {requested_at}"
     ),
     "vpn_extension_extended": "QR-код {hours} сәғәткә оҙайтылды. Яңы ваҡыты: {expires_at}",
-    "vpn_extension_approved": "{hours} сәғәт оҙайтыу раҫланды.\nЯңы тамамланыу ваҡыты: {expires_at}",
+    "vpn_extension_approved": "{hours} сәғәт оҙайтыу раҫланды.\nЯңы тамамланыу ваҡыты: {expires_at}\nҠалған: {remaining}",
     "vpn_extension_admin_approved": "Оҙайтыу раҫланды: {name} (TG: <code>{telegram_id}</code>)\nВаҡыт: {hours} сәғәт\nЯңы ваҡыты: {expires_at}",
     "vpn_extension_declined": "QR-кодты оҙайтыу администратор тарафынан кире ҡағылды.",
     "vpn_extension_declined_wait": "Яңы оҙайтыу һоратыуын {remaining} һуң ебәреп була.",
