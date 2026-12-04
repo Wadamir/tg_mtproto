@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+import aiohttp
+
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
 from bot.utils.time_utils import parse_utc
@@ -60,6 +62,19 @@ class VPNExtensionApproval:
     remaining: timedelta
 
 
+@dataclass(frozen=True)
+class VPNUserStatus:
+    kind: str
+    registration: dict | None
+    expires_at: datetime | None
+    remaining_seconds: float
+    live_payload: str | None
+    reply_action: str | None
+    decline_available_at: datetime | None
+    pending_requested_at: str | None
+    pending_status: str | None = None
+
+
 class VPNExtensionService:
     def __init__(
         self,
@@ -72,6 +87,171 @@ class VPNExtensionService:
         self.xui = xui
         self.allowed_hours = allowed_hours
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    async def get_user_vpn_status(self, telegram_id: int) -> VPNUserStatus:
+        now = self.clock()
+        registration = self.user_repository.latest_vpn_registration(telegram_id)
+        if registration is None:
+            return VPNUserStatus(
+                kind="missing",
+                registration=None,
+                expires_at=None,
+                remaining_seconds=0,
+                live_payload=None,
+                reply_action=None,
+                decline_available_at=None,
+                pending_requested_at=None,
+            )
+
+        if not registration.get("qr_image_path"):
+            return VPNUserStatus(
+                kind="missing",
+                registration=registration,
+                expires_at=None,
+                remaining_seconds=0,
+                live_payload=None,
+                reply_action=None,
+                decline_available_at=None,
+                pending_requested_at=None,
+            )
+
+        try:
+            client = await self.xui.get_client_state(
+                registration["xui_client_id"],
+                telegram_id,
+            )
+        except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+            return VPNUserStatus(
+                kind="lookup_failed",
+                registration=registration,
+                expires_at=None,
+                remaining_seconds=0,
+                live_payload=None,
+                reply_action=None,
+                decline_available_at=None,
+                pending_requested_at=None,
+            )
+
+        if client is None:
+            self.user_repository.clear_vpn_registration(registration["id"])
+            return VPNUserStatus(
+                kind="recreate",
+                registration=registration,
+                expires_at=None,
+                remaining_seconds=0,
+                live_payload=None,
+                reply_action=None,
+                decline_available_at=None,
+                pending_requested_at=None,
+            )
+
+        live_payload = None
+        email = str(
+            client.get("email")
+            or client.get("subId")
+            or client.get("sub_id")
+            or ""
+        ).strip()
+        if email:
+            try:
+                links = await self.xui.get_client_links(email)
+                if links:
+                    live_payload = links[0]
+                    self.user_repository.update_vpn_qr_payload(
+                        registration["id"],
+                        live_payload,
+                    )
+            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                pass
+
+        if not bool(client.get("enable", True)):
+            expires_at = now - timedelta(seconds=1)
+        else:
+            expiry_ms = int(client.get("expiryTime", 0) or 0)
+            if expiry_ms > 0:
+                expires_at = datetime.fromtimestamp(
+                    expiry_ms / 1000,
+                    timezone.utc,
+                )
+                expires_text = expires_at.strftime(
+                    "%Y-%m-%d %H:%M:%S UTC"
+                )
+                self.user_repository.sync_vpn_registration_expiry(
+                    registration["id"],
+                    expires_text,
+                )
+            else:
+                expires_at = datetime.max.replace(tzinfo=timezone.utc)
+
+        remaining_seconds = max(
+            (expires_at - now).total_seconds(),
+            0,
+        )
+        latest_extension = self.user_repository.latest_extension_request(
+            telegram_id
+        )
+        decline_available_at = None
+        pending_requested_at = None
+        latest_extension_at = None
+        if latest_extension:
+            pending_requested_at = latest_extension.get("requested_at")
+            latest_extension_at = parse_utc(
+                latest_extension.get("requested_at", "")
+            )
+            if latest_extension["status"] == "declined":
+                declined_at = parse_utc(
+                    latest_extension.get("handled_at", "")
+                )
+                if declined_at is not None:
+                    decline_available_at = declined_at + timedelta(hours=24)
+
+        reply_action = None
+        if expires_at > now:
+            if remaining_seconds < 86400:
+                if (
+                    decline_available_at is None
+                    or decline_available_at <= now
+                ) and (
+                    latest_extension is None
+                    or latest_extension["status"] == "approved"
+                    or latest_extension_at is None
+                    or latest_extension_at + timedelta(hours=1) <= now
+                ):
+                    reply_action = "extension"
+            else:
+                latest_reissue = self.user_repository.latest_reissue_request(
+                    telegram_id
+                )
+                if latest_reissue is None or latest_reissue["status"] != "pending":
+                    reply_action = "reissue"
+        else:
+            if (
+                decline_available_at is None
+                or decline_available_at <= now
+            ) and (
+                latest_extension is None
+                or latest_extension["status"] == "approved"
+                or latest_extension_at is None
+                or latest_extension_at + timedelta(hours=1) <= now
+            ):
+                reply_action = "extension"
+
+        kind = "active" if expires_at > now else "expired"
+        return VPNUserStatus(
+            kind=kind,
+            registration=registration,
+            expires_at=expires_at,
+            remaining_seconds=remaining_seconds,
+            live_payload=live_payload,
+            reply_action=reply_action,
+            decline_available_at=decline_available_at,
+            pending_requested_at=pending_requested_at,
+            pending_status=(
+                latest_extension.get("status")
+                if latest_extension is not None
+                else None
+            ),
+        )
 
     async def submit(self, telegram_id: int, user: dict) -> VPNExtensionSubmission:
         registration = self.user_repository.latest_vpn_registration(telegram_id)

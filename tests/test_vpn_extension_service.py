@@ -46,6 +46,24 @@ class FakeUserRepository:
     def clear_vpn_registration(self, registration_id):
         return self.registration
 
+    def latest_vpn_registration(self, telegram_id):
+        return {
+            **self.registration,
+            "qr_image_path": "/tmp/vpn-qr.png",
+        }
+
+    def update_vpn_qr_payload(self, registration_id, payload):
+        return self.registration
+
+    def sync_vpn_registration_expiry(self, registration_id, expires_at):
+        return self.registration
+
+    def latest_extension_request(self, telegram_id):
+        return None
+
+    def latest_reissue_request(self, telegram_id):
+        return None
+
 
 class VPNExtensionServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -96,6 +114,31 @@ class VPNExtensionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaises(InvalidExtensionRequest):
             await service.approve(20, 2, 999)
+
+    async def test_get_user_vpn_status_uses_injected_xui_and_returns_active(self):
+        live_expiry_ms = int(
+            (self.now + timedelta(hours=48)).timestamp() * 1000
+        )
+        self.xui.get_client_state = AsyncMock(
+            return_value={
+                "enable": True,
+                "expiryTime": live_expiry_ms,
+                "email": "client-1",
+            }
+        )
+        self.xui.get_client_links = AsyncMock(return_value=["vmess://test"])
+        service = VPNExtensionService(
+            self.repo,
+            self.xui,
+            allowed_hours=(24, 168),
+            clock=lambda: self.now,
+        )
+
+        status = await service.get_user_vpn_status(123)
+
+        self.assertEqual(status.kind, "active")
+        self.assertEqual(status.reply_action, "reissue")
+        self.assertEqual(status.live_payload, "vmess://test")
 
     async def test_approve_rejects_second_processing(self):
         live_expiry_ms = int(
