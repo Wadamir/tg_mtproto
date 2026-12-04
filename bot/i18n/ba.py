@@ -109,7 +109,7 @@ MESSAGES = {
     "vpn_extension_approved": "{hours} сәғәт оҙайтыу раҫланды.\nЯңы тамамланыу ваҡыты: {expires_at}",
     "vpn_extension_admin_approved": "Оҙайтыу раҫланды: {name} (TG: <code>{telegram_id}</code>)\nВаҡыт: {hours} сәғәт\nЯңы ваҡыты: {expires_at}",
     "vpn_extension_declined": "QR-кодты оҙайтыу администратор тарафынан кире ҡағылды.",
-    "vpn_extension_declined_wait": "Яңы оҙайтыу һоратыуын 24 сәғәттән, {available_at} һуң ебәреп була.",
+    "vpn_extension_declined_wait": "Яңы оҙайтыу һоратыуын {remaining} һуң ебәреп була.",
     "vpn_extension_failed": "QR-кодты оҙайтып булманы. Һуңынан тағы ҡарағыҙ.",
     "support_rate_limited": "Хәбәрҙәр 1 сәғәттә бер тапҡырҙан күберәк ебәрелмәй. {remaining} һуң ҡабатлап була.",
     "vpn_recreate_prompt": "QR-код юйылған булыуы мөмкин. Яңы QR-код алғығыҙ киләме?",

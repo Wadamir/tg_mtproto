@@ -280,8 +280,8 @@ async def handle_vpn_extension_request(
             text(
                 language,
                 "vpn_extension_declined_wait",
-                available_at=decline_available_at.strftime(
-                    "%Y-%m-%d %H:%M:%S UTC"
+                remaining=_remaining_text(
+                    (decline_available_at - now).total_seconds()
                 ),
             ),
             show_alert=True,
@@ -679,9 +679,6 @@ async def handle_vpn_extension_decline(
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
 
-    available_at = (now + timedelta(hours=24)).strftime(
-        "%Y-%m-%d %H:%M:%S UTC"
-    )
     user = user_repository.get(request["telegram_id"])
     language = user["language"] if user else "ru"
     await callback.bot.send_message(
@@ -689,7 +686,13 @@ async def handle_vpn_extension_decline(
         text=(
             text(language, "vpn_extension_declined")
             + "\n"
-            + text(language, "vpn_extension_declined_wait", available_at=available_at)
+            + text(
+                language,
+                "vpn_extension_declined_wait",
+                remaining=_remaining_text(
+                    timedelta(hours=24).total_seconds()
+                ),
+            )
         ),
     )
     try:

@@ -108,7 +108,7 @@ MESSAGES = {
     "vpn_extension_approved": "Продление на {hours} ч. одобрено.\nНовый срок окончания действия: {expires_at}",
     "vpn_extension_admin_approved": "Продление одобрено: {name} (TG: <code>{telegram_id}</code>)\nНа: {hours} ч.\nНовый срок: {expires_at}",
     "vpn_extension_declined": "Продление QR-кода отклонено администратором.",
-    "vpn_extension_declined_wait": "Повторно запросить продление можно будет через 24 часа, после {available_at}.",
+    "vpn_extension_declined_wait": "Повторно запросить продление можно будет через {remaining}.",
     "vpn_extension_failed": "Не удалось продлить QR-код. Попробуйте позже.",
     "support_rate_limited": "Отправка сообщений возможна не чаще 1 раза в час. Повторить можно через {remaining}.",
     "vpn_recreate_prompt": "Возможно, ваш QR-код был удалён. Хотите получить новый QR-код?",

@@ -555,6 +555,18 @@ async def handle_text_menu(
                             days=int(remaining_seconds // 86400),
                             hours=int((remaining_seconds % 86400) // 3600),
                         )
+                    if (
+                        decline_available_at is not None
+                        and decline_available_at > now
+                    ):
+                        remaining = decline_available_at - now
+                        hours, remainder = divmod(int(remaining.total_seconds()), 3600)
+                        minutes = remainder // 60
+                        caption += "\n\n" + text(
+                            language,
+                            "vpn_extension_declined_wait",
+                            remaining=f"{hours} ч {minutes} мин",
+                        )
                     if remaining_seconds < 86400 and latest_extension_at is not None:
                         if latest_extension_at + timedelta(hours=1) > now:
                             caption += "\n\n" + text(
@@ -614,9 +626,8 @@ async def handle_text_menu(
                     caption += "\n\n" + text(
                         language,
                         "vpn_extension_declined_wait",
-                        available_at=decline_available_at.strftime(
-                            "%Y-%m-%d %H:%M:%S UTC"
-                        ),
+                        remaining=f"{int((decline_available_at - now).total_seconds() // 3600)} ч "
+                        f"{int(((decline_available_at - now).total_seconds() % 3600) // 60)} мин",
                     )
                 elif (
                     client_found
