@@ -12,6 +12,8 @@ from bot.handlers.messages import router as messages_router
 from bot.user.commands import router as user_commands_router
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService
+from bot.services.report_service import ReportService
+from bot.services.vpn_extension_service import VPNExtensionService
 
 
 logger = logging.getLogger(__name__)
@@ -43,10 +45,21 @@ def setup_bot() -> tuple[Bot, Dispatcher]:
         verify_ssl=settings.xui_verify_ssl,
         limit_hwid=settings.xui_limit_hwid,
     )
+    vpn_extension_service = VPNExtensionService(
+        user_repository=user_repository,
+        xui=xui_service,
+        allowed_hours=settings.xui_expand_hours,
+    )
+    report_service = ReportService(
+        user_repository=user_repository,
+        xui_service=xui_service,
+    )
 
     dp.workflow_data.update(
         user_repository=user_repository,
         xui_service=xui_service,
+        vpn_extension_service=vpn_extension_service,
+        report_service=report_service,
     )
 
     dp.include_router(admin_commands_router)

@@ -35,19 +35,11 @@ def _callback_is_privileged(callback: CallbackQuery) -> bool:
     return is_privileged_id(callback.from_user.id)
 
 
-def _vpn_extension_service(user_repository: UserRepository, xui_service: XUIService) -> VPNExtensionService:
-    return VPNExtensionService(
-        user_repository=user_repository,
-        xui=xui_service,
-        allowed_hours=settings.xui_expand_hours,
-    )
-
-
 @router.callback_query(F.data.startswith("vpn_extend_"))
 async def handle_vpn_extension_admin(
     callback: CallbackQuery,
     user_repository: UserRepository,
-    xui_service: XUIService,
+    vpn_extension_service: VPNExtensionService,
 ) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
@@ -64,10 +56,11 @@ async def handle_vpn_extension_admin(
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return
     try:
-        approval = await _vpn_extension_service(
-            user_repository,
-            xui_service,
-        ).approve(request_id, hours, callback.from_user.id)
+        approval = await vpn_extension_service.approve(
+            request_id,
+            hours,
+            callback.from_user.id,
+        )
     except InvalidExtensionRequest:
         await callback.answer(text("ru", "invalid_command"), show_alert=True)
         return

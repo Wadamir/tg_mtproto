@@ -144,6 +144,8 @@ async def handle_text_menu(
     message: Message,
     user_repository: UserRepository,
     xui_service: XUIService,
+    vpn_extension_service: VPNExtensionService,
+    report_service: ReportService,
     state: FSMContext,
 ) -> None:
     if message.successful_payment is not None:
@@ -213,12 +215,9 @@ async def handle_text_menu(
             user = _ensure_registered(message, user_repository)
             language = user["language"]
 
-        service = VPNExtensionService(
-            user_repository,
-            xui_service,
-            allowed_hours=settings.xui_expand_hours,
+        status = await vpn_extension_service.get_user_vpn_status(
+            message.from_user.id
         )
-        status = await service.get_user_vpn_status(message.from_user.id)
 
         if status.kind == "lookup_failed":
             await message.answer(text(language, "vpn_register_error"))
@@ -319,7 +318,6 @@ async def handle_text_menu(
         message.text == text(language, "admin_extension_requests")
         and active_role == "admin"
     ):
-        report_service = ReportService(user_repository, xui_service)
         report, request_buttons = await report_service.get_pending_requests_report(
             language,
         )
@@ -333,7 +331,6 @@ async def handle_text_menu(
         message.text == text(language, "stats_users_button")
         and active_role in ("moderator", "admin")
     ):
-        report_service = ReportService(user_repository, xui_service)
         await message.answer(
             report_service.get_user_report(language, active_role)
         )
@@ -343,7 +340,6 @@ async def handle_text_menu(
         message.text == text(language, "stats_donations_button")
         and active_role in ("moderator", "admin")
     ):
-        report_service = ReportService(user_repository, xui_service)
         await message.answer(report_service.get_donation_report(language))
         return
 
@@ -354,7 +350,6 @@ async def handle_text_menu(
         if active_role == "admin":
             await handle_admin_stats(message, user_repository, "admin")
         else:
-            report_service = ReportService(user_repository, xui_service)
             await message.answer(report_service.get_expiring_report(language))
         return
 

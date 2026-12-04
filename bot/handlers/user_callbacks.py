@@ -43,14 +43,6 @@ router = Router()
 logger = logging.getLogger(__name__)
 
 
-def _vpn_extension_service(user_repository: UserRepository, xui_service: XUIService) -> VPNExtensionService:
-    return VPNExtensionService(
-        user_repository=user_repository,
-        xui=xui_service,
-        allowed_hours=settings.xui_expand_hours,
-    )
-
-
 DONATION_CALLBACK_AMOUNTS = {
     f"donate_{amount}_stars": amount
     for amount in settings.donation_amounts
@@ -222,7 +214,7 @@ async def handle_vpn_recreate_yes(
 async def handle_vpn_extension_request(
     callback: CallbackQuery,
     user_repository: UserRepository,
-    xui_service: XUIService,
+    vpn_extension_service: VPNExtensionService,
 ) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
@@ -233,10 +225,10 @@ async def handle_vpn_extension_request(
         return
     language = user["language"]
     try:
-        submission = await _vpn_extension_service(
-            user_repository,
-            xui_service,
-        ).submit(callback.from_user.id, user)
+        submission = await vpn_extension_service.submit(
+            callback.from_user.id,
+            user,
+        )
     except MissingVPNRegistration:
         await callback.answer(text(language, "vpn_status_none"), show_alert=True)
         return
