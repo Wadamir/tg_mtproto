@@ -229,11 +229,44 @@ async def handle_vpn_extension_request(
     if registration is None:
         await callback.answer(text(language, "vpn_status_none"), show_alert=True)
         return
-    expires_at = _parse_utc(registration.get("expires_at", ""))
     now = datetime.now(timezone.utc)
-    if expires_at is None or expires_at <= now:
-        await callback.answer(text(language, "vpn_qr_expired"), show_alert=True)
+
+    xui = XUIService(
+        panel_url=settings.xui_panel_url,
+        host_header=settings.xui_panel_host_header,
+        api_token=settings.xui_api_token,
+        username=settings.xui_username,
+        password=settings.xui_pwd,
+        inbound_id=settings.xui_inbound_id,
+        free_group=settings.xui_free_group,
+        paid_group=settings.xui_paid_group,
+        vip_group=settings.xui_vip_group,
+        verify_ssl=settings.xui_verify_ssl,
+        limit_hwid=settings.xui_limit_hwid,
+    )
+    try:
+        client = await xui.get_client_state(
+            registration["xui_client_id"],
+            callback.from_user.id,
+        )
+    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        await callback.answer(text(language, "vpn_register_error"), show_alert=True)
         return
+    if client is None:
+        user_repository.clear_vpn_registration(registration["id"])
+        await callback.message.answer(
+            text(language, "vpn_recreate_prompt"),
+            reply_markup=vpn_recreate_keyboard(language),
+        )
+        await callback.answer()
+        return
+
+    live_expiry_ms = int(client.get("expiryTime", 0) or 0)
+    live_expiry = (
+        datetime.fromtimestamp(live_expiry_ms / 1000, timezone.utc)
+        if live_expiry_ms > 0
+        else None
+    )
 
     latest = user_repository.latest_extension_request(callback.from_user.id)
     latest_at = _parse_utc(latest["requested_at"]) if latest else None
@@ -283,12 +316,20 @@ async def handle_vpn_extension_request(
     if not name:
         name = f"@{user['username']}" if user.get("username") else str(user["telegram_id"])
     username = f"@{escape(user['username'])}" if user.get("username") else text(language, "not_specified")
-    remaining = expires_at - now
-    remaining_text = text(
-        language,
-        "admin_vpn_remaining",
-        days=int(remaining.total_seconds() // 86400),
-        hours=int((remaining.total_seconds() % 86400) // 3600),
+    remaining_seconds = (
+        max((live_expiry - now).total_seconds(), 0)
+        if live_expiry is not None
+        else 0
+    )
+    remaining_text = (
+        "∞"
+        if live_expiry_ms == 0
+        else text(
+            language,
+            "admin_vpn_remaining",
+            days=int(remaining_seconds // 86400),
+            hours=int((remaining_seconds % 86400) // 3600),
+        )
     )
     if settings.bot_admin_id is not None:
         admin_message = await callback.bot.send_message(
