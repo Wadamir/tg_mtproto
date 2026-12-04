@@ -1,7 +1,7 @@
+import asyncio
 from aiogram import Router
 import logging
-from html import escape
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import aiohttp
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -32,56 +32,27 @@ class AdminMessageStates(StatesGroup):
     waiting = State()
 
 
-def _registered_language(
-    user_repository: UserRepository,
-    telegram_id: int,
-) -> str:
-    user = user_repository.get(telegram_id)
-    return user["language"] if user and user["language"] else "en"
-
-
-def _report_name(row: dict) -> str:
-    name = " ".join(
-        part
-        for part in (row.get("first_name"), row.get("last_name"))
-        if part
-    )
-    if name:
-        return escape(name)
-    if row.get("username"):
-        return "@" + escape(row["username"])
-    return escape(str(row.get("telegram_id", "")))
-
-
 def _ensure_registered(
     message: Message,
     user_repository: UserRepository,
+    telegram_id: int | None = None,
 ) -> dict:
+    sender = message.from_user
+    owner_id = telegram_id if telegram_id is not None else (
+        sender.id if sender is not None else None
+    )
+    if owner_id is None:
+        raise ValueError("Message has no sender")
     registered_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    profile_from_sender = sender is not None and sender.id == owner_id
     return user_repository.ensure_user_exists(
-        telegram_id=message.from_user.id,
-        first_name=message.from_user.first_name,
-        last_name=message.from_user.last_name,
-        username=message.from_user.username,
-        language_code=message.from_user.language_code,
+        telegram_id=owner_id,
+        first_name=sender.first_name if profile_from_sender else None,
+        last_name=sender.last_name if profile_from_sender else None,
+        username=sender.username if profile_from_sender else None,
+        language_code=sender.language_code if profile_from_sender else None,
         registered_at=registered_at,
     )
-
-
-def _vpn_registration_expiry(registration: dict) -> datetime | None:
-    try:
-        if registration.get("expires_at"):
-            return datetime.strptime(
-                registration["expires_at"],
-                "%Y-%m-%d %H:%M:%S UTC",
-            ).replace(tzinfo=timezone.utc)
-        issued_at = datetime.strptime(
-            registration["issued_at"],
-            "%Y-%m-%d %H:%M:%S UTC",
-        ).replace(tzinfo=timezone.utc)
-        return issued_at + timedelta(days=settings.vpn_duration_days)
-    except (KeyError, TypeError, ValueError):
-        return None
 
 
 def _vpn_qr_image(
@@ -99,17 +70,22 @@ async def handle_start(
     user_repository: UserRepository,
     state: FSMContext,
 ) -> None:
+    sender = message.from_user
+    if sender is None:
+        await message.answer(text("en", "choose_language_first"))
+        return
     await state.clear()
     visited_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    user_repository.record_visit(
-        telegram_id=message.from_user.id,
-        first_name=message.from_user.first_name,
-        last_name=message.from_user.last_name,
-        username=message.from_user.username,
-        visited_at=visited_at,
+    await asyncio.to_thread(
+        user_repository.record_visit,
+        sender.id,
+        sender.first_name,
+        sender.last_name,
+        sender.username,
+        visited_at,
     )
 
-    existing_user = user_repository.get(message.from_user.id)
+    existing_user = await asyncio.to_thread(user_repository.get, sender.id)
     user = existing_user
     if user:
         language = user["language"]
@@ -117,13 +93,13 @@ async def handle_start(
             name = f"{user['first_name']} {user['last_name']}"
         elif user["first_name"]:
             name = user["first_name"]
-        elif message.from_user.username:
-            name = f"@{message.from_user.username}"
+        elif sender.username:
+            name = f"@{sender.username}"
         else:
-            name = str(message.from_user.id)
+            name = str(sender.id)
 
         welcome_text = text(language, "welcome_back", name=name)
-        if settings.bot_admin_id == message.from_user.id:
+        if settings.bot_admin_id == sender.id:
             welcome_text += "\n\n" + text(language, "admin_available_commands")
 
         await retry_telegram_call(
@@ -132,35 +108,39 @@ async def handle_start(
                 reply_markup=(
                     admin_command_keyboard(language)
                     if user.get("active_role") == "admin"
-                    and settings.bot_admin_id == message.from_user.id
+                    and settings.bot_admin_id == sender.id
                     else moderator_command_keyboard(language)
                     if user.get("active_role") == "moderator"
-                    and message.from_user.id in settings.bot_moderator_ids
+                    and sender.id in settings.bot_moderator_ids
                     else admin_user_keyboard(language)
-                    if settings.bot_admin_id == message.from_user.id
+                    if settings.bot_admin_id == sender.id
                     else moderator_user_keyboard(language)
-                    if message.from_user.id in settings.bot_moderator_ids
+                    if sender.id in settings.bot_moderator_ids
                     else command_keyboard(language)
                 ),
             ),
         )
-        if settings.bot_admin_id == message.from_user.id:
+        if settings.bot_admin_id == sender.id:
             active_role = user.get("active_role", "user")
             roles = ["user"]
-            if message.from_user.id in settings.bot_moderator_ids:
+            if sender.id in settings.bot_moderator_ids:
                 roles.append("moderator")
-            if settings.bot_admin_id == message.from_user.id:
+            if settings.bot_admin_id == sender.id:
                 roles.append("admin")
-            await message.answer(
-                text(language, "role_switch_title"),
-                reply_markup=role_keyboard(language, active_role, roles),
+            await retry_telegram_call(
+                lambda: message.answer(
+                    text(language, "role_switch_title"),
+                    reply_markup=role_keyboard(language, active_role, roles),
+                ),
             )
         return
 
-    _ensure_registered(message, user_repository)
-    await message.answer(
-        text("en", "language_prompt"),
-        reply_markup=language_keyboard(),
+    await asyncio.to_thread(_ensure_registered, message, user_repository)
+    await retry_telegram_call(
+        lambda: message.answer(
+            text("en", "language_prompt"),
+            reply_markup=language_keyboard(),
+        ),
     )
 
 
@@ -170,10 +150,21 @@ async def handle_register(
     xui_service: XUIService,
     telegram_id: int | None = None,
 ) -> None:
-    owner_id = telegram_id if telegram_id is not None else message.from_user.id
-    user = user_repository.get(owner_id)
+    sender = message.from_user
+    owner_id = telegram_id if telegram_id is not None else (
+        sender.id if sender is not None else None
+    )
+    if owner_id is None:
+        await message.answer(text("en", "choose_language_first"))
+        return
+    user = await asyncio.to_thread(user_repository.get, owner_id)
     if user is None:
-        user = _ensure_registered(message, user_repository)
+        user = await asyncio.to_thread(
+            _ensure_registered,
+            message,
+            user_repository,
+            owner_id,
+        )
         owner_id = user["telegram_id"]
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -188,14 +179,15 @@ async def handle_register(
             issued_at=issued_at,
             duration_days=settings.vpn_duration_days,
         )
-        saved = user_repository.save_vpn_registration(
-            telegram_id=owner_id,
-            xui_inbound_id=registration["xui_inbound_id"],
-            xui_client_id=registration["xui_client_id"],
-            qr_payload=registration["qr_payload"],
-            qr_image_path=registration["qr_image_path"],
-            issued_at=issued_at,
-            expires_at=registration["expires_at"],
+        saved = await asyncio.to_thread(
+            user_repository.save_vpn_registration,
+            owner_id,
+            registration["xui_inbound_id"],
+            registration["xui_client_id"],
+            registration["qr_payload"],
+            registration["qr_image_path"],
+            issued_at,
+            registration["expires_at"],
         )
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
         logger.exception("Could not register VPN for Telegram user %s", owner_id)
@@ -208,17 +200,19 @@ async def handle_register(
         await message.answer(text(user["language"], "vpn_register_error"))
         return
 
-    await message.answer_photo(
-        photo=image,
-        caption=text(
-            user["language"],
-            "vpn_issued",
-            issued_at=saved["issued_at"],
-            duration_days=settings.vpn_duration_days,
-            expires_at=saved["expires_at"],
-        )
-        + "\n\n"
-        + text(user["language"], "vpn_usage_short"),
+    await retry_telegram_call(
+        lambda: message.answer_photo(
+            photo=image,
+            caption=text(
+                user["language"],
+                "vpn_issued",
+                issued_at=saved["issued_at"],
+                duration_days=settings.vpn_duration_days,
+                expires_at=saved["expires_at"],
+            )
+            + "\n\n"
+            + text(user["language"], "vpn_usage_short"),
+        ),
     )
 
 
