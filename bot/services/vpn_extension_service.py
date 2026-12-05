@@ -406,6 +406,9 @@ class VPNExtensionService:
         if abs(verified_expiry_ms - int(new_expiry.timestamp() * 1000)) > 1000:
             self.user_repository.release_extension_request(request_id)
             raise XUIServiceError("3X-UI did not persist the requested expiry")
+        if not bool(verification.get("enable", True)):
+            self.user_repository.release_extension_request(request_id)
+            raise XUIServiceError("3X-UI client remained disabled after extension")
 
         verified_expiry = datetime.fromtimestamp(
             verified_expiry_ms / 1000,

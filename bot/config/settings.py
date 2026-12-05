@@ -90,6 +90,26 @@ class Settings(BaseSettings):
                 "Missing or unconfigured required environment variables: "
                 + ", ".join(invalid)
             )
+        token = values.get("xui_api_token")
+        username = values.get("xui_username")
+        password = values.get("xui_pwd")
+
+        def _configured(value):
+            if value is None:
+                return False
+            normalized = str(value).strip().lower()
+            return bool(normalized) and not (
+                normalized.startswith("replace_with")
+                or normalized.startswith("your_")
+                or normalized.startswith("change_me")
+            )
+
+        if not _configured(token) and not (
+            _configured(username) and _configured(password)
+        ):
+            raise ValueError(
+                "Configure XUI_API_TOKEN or both XUI_USERNAME and XUI_PASSWORD"
+            )
         return values
 
     @field_validator("bot_admin_id", mode="before")

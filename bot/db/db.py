@@ -82,6 +82,11 @@ class Database:
                     "ALTER TABLE vpn_registrations "
                     "ADD COLUMN deleted_from_xui INTEGER NOT NULL DEFAULT 0"
                 )
+            if "suspended" not in vpn_columns:
+                connection.execute(
+                    "ALTER TABLE vpn_registrations "
+                    "ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0"
+                )
             legacy_rows = connection.execute(
                 """
                 SELECT id, issued_at

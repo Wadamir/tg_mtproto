@@ -201,7 +201,19 @@ async def handle_vpn_recreate_yes(
     status = await vpn_extension_service.get_user_vpn_status(
         callback.from_user.id,
     )
-    if status.kind != "recreate":
+    if status.kind not in ("recreate", "missing"):
+        await callback.answer(
+            text(language, "vpn_recreate_declined"),
+            show_alert=True,
+        )
+        return
+    if (
+        status.kind == "missing"
+        and not (
+            status.registration
+            and int(status.registration.get("deleted_from_xui", 0) or 0) == 1
+        )
+    ):
         await callback.answer(
             text(language, "vpn_recreate_declined"),
             show_alert=True,

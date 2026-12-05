@@ -579,7 +579,11 @@ class UserRepository:
     ) -> dict | None:
         with self.database._connect() as connection:
             connection.execute(
-                "UPDATE vpn_registrations SET expires_at = ? WHERE id = ?",
+                """
+                UPDATE vpn_registrations
+                SET expires_at = ?, suspended = 0
+                WHERE id = ?
+                """,
                 (expires_at, registration_id),
             )
             row = connection.execute(
@@ -705,6 +709,7 @@ class UserRepository:
                 FROM vpn_registrations vr
                 JOIN users u ON u.telegram_id = vr.telegram_id
                 WHERE vr.deleted_from_xui = 0
+                  AND vr.suspended = 0
                 """
             ).fetchall()
         return [dict(row) for row in rows]
@@ -758,6 +763,13 @@ class UserRepository:
         with self.database._connect() as connection:
             connection.execute(
                 "UPDATE vpn_registrations SET deleted_from_xui = 1 WHERE id = ?",
+                (registration_id,),
+            )
+
+    def mark_registration_suspended(self, registration_id: int) -> None:
+        with self.database._connect() as connection:
+            connection.execute(
+                "UPDATE vpn_registrations SET suspended = 1 WHERE id = ?",
                 (registration_id,),
             )
 

@@ -6,6 +6,7 @@ from bot.services.vpn_extension_service import (
     InvalidExtensionRequest,
     VPNExtensionService,
 )
+from bot.services.xui import XUIServiceError
 
 
 class FakeUserRepository:
@@ -116,6 +117,31 @@ class VPNExtensionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.xui.extend_client.assert_awaited_once()
         self.assertEqual(approval.expires_at, self.now + timedelta(hours=72))
         self.assertEqual(self.repo.request["status"], "approved")
+
+    async def test_approve_rejects_disabled_client_after_extension(self):
+        live_expiry_ms = int(
+            (self.now + timedelta(hours=48)).timestamp() * 1000
+        )
+        requested_expiry_ms = int(
+            (self.now + timedelta(hours=72)).timestamp() * 1000
+        )
+        self.xui.get_client_state = AsyncMock(
+            side_effect=[
+                {"expiryTime": live_expiry_ms, "enable": True},
+                {"expiryTime": requested_expiry_ms, "enable": False},
+            ]
+        )
+        self.xui.extend_client = AsyncMock()
+        service = VPNExtensionService(
+            self.repo,
+            self.xui,
+            allowed_hours=(24, 168),
+            clock=lambda: self.now,
+        )
+
+        with self.assertRaises(XUIServiceError):
+            await service.approve(20, 24, 999)
+        self.assertEqual(self.repo.request["status"], "pending")
 
     async def test_approve_rejects_hours_outside_allowlist(self):
         service = VPNExtensionService(

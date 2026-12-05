@@ -89,6 +89,10 @@ async def run_client_limit_worker(
                     reason=reason,
                     detected_at=detected_at,
                 )
+                await asyncio.to_thread(
+                    repository.mark_registration_suspended,
+                    registration["id"],
+                )
                 logger.info(
                     "VPN client suspended after limit: telegram_id=%s "
                     "email=%s reason=%s [success]",

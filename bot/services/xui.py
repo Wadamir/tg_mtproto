@@ -306,6 +306,7 @@ class XUIService:
         issued_at: str,
         duration_days: int,
         remaining_ms: int | None = None,
+        total_gb: int = 0,
     ) -> dict:
         session = await self._get_session()
         await self._discover_base_path(session)
@@ -337,6 +338,7 @@ class XUIService:
                 last_name,
                 username,
             ),
+            total_gb=total_gb,
         )
         if self.free_group:
             await self._add_client_to_group(
@@ -360,6 +362,7 @@ class XUIService:
         return {
             "xui_inbound_id": int(inbound["id"]),
             "xui_client_id": client_id,
+            "email": email,
             "qr_payload": payload,
             "qr_image_path": str(qr_path),
             "expires_at": expires_at_dt.strftime("%Y-%m-%d %H:%M:%S UTC"),
@@ -895,6 +898,7 @@ class XUIService:
             url,
             json={
                 "email": email,
+                "enable": True,
                 "expiryTime": expiry_time_ms,
                 "comment": comment,
             },
@@ -1043,6 +1047,7 @@ class XUIService:
         telegram_id: int,
         expiry_time_ms: int,
         comment: str,
+        total_gb: int = 0,
     ) -> None:
         protocol = inbound.get("protocol", "").lower()
         if protocol == "vless":
@@ -1050,7 +1055,7 @@ class XUIService:
                 "id": client_id,
                 "email": email,
                 "limitIp": self.limit_hwid or 0,
-                "totalGB": 0,
+                "totalGB": max(int(total_gb or 0), 0),
                 "enable": True,
                 "flow": "xtls-rprx-vision",
                 "tgId": telegram_id,
@@ -1063,7 +1068,7 @@ class XUIService:
                 "id": client_id,
                 "email": email,
                 "limitIp": self.limit_hwid or 0,
-                "totalGB": 0,
+                "totalGB": max(int(total_gb or 0), 0),
                 "enable": True,
                 "tgId": telegram_id,
                 "expiryTime": expiry_time_ms,
@@ -1075,7 +1080,7 @@ class XUIService:
                 "password": client_id,
                 "email": email,
                 "limitIp": self.limit_hwid or 0,
-                "totalGB": 0,
+                "totalGB": max(int(total_gb or 0), 0),
                 "enable": True,
                 "tgId": telegram_id,
                 "expiryTime": expiry_time_ms,

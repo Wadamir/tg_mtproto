@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from html import escape
 import logging
+import sqlite3
 
 import aiohttp
 from aiogram import F, Router
@@ -66,7 +67,12 @@ async def handle_vpn_extension_admin(
     except (MissingVPNClient, ExtensionRequestConflict):
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
-    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+    except (
+        XUIServiceError,
+        aiohttp.ClientError,
+        TimeoutError,
+        sqlite3.Error,
+    ):
         logger.exception(
             "VPN extension failed for request_id=%s admin_id=%s",
             request_id,
@@ -387,6 +393,11 @@ async def handle_vpn_reissue_approve(
             return
 
         issued_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
+        raw_limit = old_client.get("totalGB", old_client.get("total", 0))
+        try:
+            total_gb = max(int(raw_limit or 0), 0)
+        except (TypeError, ValueError):
+            total_gb = 0
         new_registration = await xui_service.create_registration(
             telegram_id=request["telegram_id"],
             first_name=owner["first_name"],
@@ -397,19 +408,51 @@ async def handle_vpn_reissue_approve(
             issued_at=issued_at,
             duration_days=settings.vpn_duration_days,
             remaining_ms=remaining_ms,
+            total_gb=total_gb,
         )
         if old_email:
-            await xui_service.delete_client(old_email)
+            try:
+                await xui_service.delete_client(old_email)
+            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                logger.exception(
+                    "Could not delete old 3X-UI client during reissue; "
+                    "continuing with new client: request_id=%s old_email=%s",
+                    request_id,
+                    old_email,
+                )
         user_repository.mark_registration_deleted(registration["id"])
-        saved = user_repository.save_vpn_registration(
-            telegram_id=request["telegram_id"],
-            xui_inbound_id=new_registration["xui_inbound_id"],
-            xui_client_id=new_registration["xui_client_id"],
-            qr_payload=new_registration["qr_payload"],
-            qr_image_path=new_registration["qr_image_path"],
-            issued_at=issued_at,
-            expires_at=new_registration["expires_at"],
-        )
+        try:
+            saved = user_repository.save_vpn_registration(
+                telegram_id=request["telegram_id"],
+                xui_inbound_id=new_registration["xui_inbound_id"],
+                xui_client_id=new_registration["xui_client_id"],
+                qr_payload=new_registration["qr_payload"],
+                qr_image_path=new_registration["qr_image_path"],
+                issued_at=issued_at,
+                expires_at=new_registration["expires_at"],
+            )
+        except sqlite3.Error:
+            logger.exception(
+                "Could not save reissued VPN registration; removing orphan "
+                "3X-UI client: request_id=%s",
+                request_id,
+            )
+            try:
+                await xui_service.delete_client(
+                    str(new_registration.get("email") or "").strip()
+                )
+            except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+                logger.exception(
+                    "Could not remove orphan 3X-UI client after database "
+                    "failure: request_id=%s",
+                    request_id,
+                )
+            user_repository.release_reissue_request(request_id)
+            await callback.answer(
+                text("ru", "vpn_extension_failed"),
+                show_alert=True,
+            )
+            return
         handled_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
         if user_repository.handle_reissue_request(
             request_id,
@@ -420,7 +463,12 @@ async def handle_vpn_reissue_approve(
             user_repository.release_reissue_request(request_id)
             await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
             return
-    except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+    except (
+        XUIServiceError,
+        aiohttp.ClientError,
+        TimeoutError,
+        sqlite3.Error,
+    ):
         user_repository.release_reissue_request(request_id)
         logger.exception(
             "VPN reissue failed for request_id=%s admin_id=%s",
