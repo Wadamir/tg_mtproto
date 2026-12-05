@@ -83,7 +83,6 @@ async def handle_vpn_extension_admin(
 
     request = approval.request
     user = approval.owner
-    registration = approval.registration
     expires_at = approval.expires_at.strftime("%Y-%m-%d %H:%M:%S UTC")
     remaining_text = format_remaining_text(
         user["language"] if user else "ru",

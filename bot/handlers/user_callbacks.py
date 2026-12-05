@@ -1,13 +1,12 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
 import logging
 
 import aiohttp
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramForbiddenError
 from aiogram.types import (
     CallbackQuery,
-    FSInputFile,
     LabeledPrice,
     Message,
     PreCheckoutQuery,
@@ -293,7 +292,6 @@ async def handle_vpn_extension_request(
         return
 
     saved = submission.request
-    registration = submission.registration
     live_expiry_ms = submission.live_expiry_ms
     live_expiry = submission.live_expiry
     requested_at = submission.requested_at

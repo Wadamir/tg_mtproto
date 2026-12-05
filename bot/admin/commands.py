@@ -1,7 +1,7 @@
 import asyncio
 import aiohttp
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
 
 from aiogram import Router
@@ -14,9 +14,6 @@ from bot.config.settings import settings
 from bot.i18n import text
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
-from bot.i18n import text
-
-
 router = Router()
 router.message.filter(is_admin_message)
 
