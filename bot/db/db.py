@@ -3,6 +3,18 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
+class ClosingConnection(sqlite3.Connection):
+    def __enter__(self):
+        super().__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 class Database:
     def __init__(self, database_path: str, vpn_duration_days: int = 7):
         self.database_path = Path(database_path)
@@ -230,7 +242,11 @@ class Database:
             )
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path, timeout=30.0)
+        connection = sqlite3.connect(
+            self.database_path,
+            timeout=30.0,
+            factory=ClosingConnection,
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout=30000")
         connection.execute("PRAGMA foreign_keys=ON")

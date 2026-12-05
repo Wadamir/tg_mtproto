@@ -27,10 +27,25 @@ def is_admin_message(message: Message) -> bool:
 def is_moderator_message(message: Message) -> bool:
     if message.from_user is None:
         return False
-    return is_moderator_id(message.from_user.id)
+    telegram_id = message.from_user.id
+    return (
+        is_moderator_id(telegram_id)
+        and not is_admin_id(telegram_id)
+    )
 
 
 def is_privileged(message: Message) -> bool:
     if message.from_user is None:
         return False
     return is_privileged_id(message.from_user.id)
+
+
+def effective_role(user: dict | None, telegram_id: int) -> str:
+    if user is None:
+        return "user"
+    stored_role = user.get("active_role", "user")
+    if stored_role == "admin" and is_admin_id(telegram_id):
+        return "admin"
+    if stored_role == "moderator" and is_moderator_id(telegram_id):
+        return "moderator"
+    return "user"

@@ -74,8 +74,25 @@ class XUIService:
         self._clients_cache: list[dict] | None = None
         self._clients_cache_at: float | None = None
         self._clients_cache_lock = asyncio.Lock()
+        self._base_path_discovered = False
+        self._base_path_discovery_lock = asyncio.Lock()
         self._session: aiohttp.ClientSession | None = None
         self._session_lock = asyncio.Lock()
+
+    @staticmethod
+    def build_client_email(
+        telegram_id: int,
+        issued_at: str,
+    ) -> str:
+        issued_at_dt = datetime.strptime(
+            issued_at,
+            "%Y-%m-%d %H:%M:%S UTC",
+        ).replace(tzinfo=timezone.utc)
+        return (
+            f"tg_{telegram_id}_"
+            f"{issued_at_dt.strftime('%Y-%m-%d')}_"
+            f"{uuid.uuid4().hex[:8]}"
+        )
 
     async def _get_session(self) -> aiohttp.ClientSession:
         async with self._session_lock:
@@ -297,12 +314,11 @@ class XUIService:
         inbound = await self._get_inbound(session)
 
         client_id = str(uuid.uuid4())
-        registration_date = registered_at[:10]
-        email = f"tg_{telegram_id}_{registration_date}"
         issued_at_dt = datetime.strptime(
             issued_at,
             "%Y-%m-%d %H:%M:%S UTC",
         ).replace(tzinfo=timezone.utc)
+        email = self.build_client_email(telegram_id, issued_at)
         expires_at_dt = (
             issued_at_dt + timedelta(milliseconds=remaining_ms)
             if remaining_ms is not None
@@ -350,46 +366,56 @@ class XUIService:
         }
 
     async def _discover_base_path(self, session: aiohttp.ClientSession) -> None:
-        for candidate in self._base_url_candidates():
-            try:
-                async with session.get(
-                    candidate,
-                    headers=self._request_headers(),
-                ) as response:
-                    if response.status not in (200, 301, 302, 303, 307, 308):
-                        continue
-                    html = await response.text()
-                    final_url = str(response.url)
-            except aiohttp.ClientError:
-                continue
+        async with self._base_path_discovery_lock:
+            if self._base_path_discovered:
+                return
 
-            final_path = urlparse(final_url).path
-            if final_path and final_path.rstrip("/") != "":
-                base_path = final_path.rstrip("/")
-                if base_path != "/" and "/assets/" not in base_path:
+            for candidate in self._base_url_candidates():
+                try:
+                    async with session.get(
+                        candidate,
+                        headers=self._request_headers(),
+                    ) as response:
+                        if response.status not in (200, 301, 302, 303, 307, 308):
+                            continue
+                        html = await response.text()
+                        final_url = str(response.url)
+                except aiohttp.ClientError:
+                    continue
+
+                final_path = urlparse(final_url).path.rstrip("/")
+                if (
+                    final_path
+                    and final_path != ""
+                    and "/assets/" not in final_path
+                    and not final_path.endswith("/login")
+                ):
                     self.panel_url = f"{final_url.rstrip('/')}/"
+                    self._base_path_discovered = True
                     return
 
-            match = re.search(
-                r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
-                html,
-            )
-            if match:
-                base_path = match.group(1).strip().strip("/")
-                if base_path:
-                    self.panel_url = f"{candidate}{base_path}/"
-                    return
+                match = re.search(
+                    r'window\.X_UI_BASE_PATH\s*=\s*[`"\']([^`"\']*)[`"\']',
+                    html,
+                )
+                if match:
+                    base_path = match.group(1).strip().strip("/")
+                    if base_path:
+                        self.panel_url = f"{candidate}{base_path}/"
+                        self._base_path_discovered = True
+                        return
 
-            match = re.search(
-                r'(?:src|href)=["\']([^"\']*/assets/[^"\']+)["\']',
-                html,
-            )
-            if match:
-                asset_path = match.group(1)
-                prefix = asset_path.split("/assets/", 1)[0].strip("/")
-                if prefix:
-                    self.panel_url = f"{candidate}{prefix}/"
-                    return
+                match = re.search(
+                    r'(?:src|href)=["\']([^"\']*/assets/[^"\']+)["\']',
+                    html,
+                )
+                if match:
+                    asset_path = match.group(1)
+                    prefix = asset_path.split("/assets/", 1)[0].strip("/")
+                    if prefix:
+                        self.panel_url = f"{candidate}{prefix}/"
+                        self._base_path_discovered = True
+                        return
 
     async def _get_csrf_token(
         self,
@@ -665,9 +691,6 @@ class XUIService:
             )
             if any(str(candidate or "") == client_id for candidate in candidates):
                 return client
-            tg_id = str(client.get("tgId") or client.get("tg_id") or "")
-            if tg_id and tg_id == str(telegram_id):
-                return client
         return None
 
     async def get_client_links(self, email: str) -> list[str]:
@@ -896,6 +919,53 @@ class XUIService:
         if not isinstance(data, dict) or data.get("success") is not True:
             raise XUIServiceError(
                 f"Could not extend 3X-UI client: "
+                f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
+            )
+        await self._invalidate_clients_cache()
+
+    async def set_client_enabled(
+        self,
+        client: dict,
+        *,
+        enabled: bool,
+    ) -> None:
+        email = str(client.get("email") or "").strip()
+        if not email:
+            raise XUIServiceError("The 3X-UI client has no email")
+
+        updated_client = dict(client)
+        updated_client["enable"] = enabled
+        session = await self._get_session()
+        await self._discover_base_path(session)
+        if not self.api_token:
+            await self._login(session)
+
+        encoded_email = quote(email, safe="")
+        url = self.panel_url + f"panel/api/clients/update/{encoded_email}"
+        async with session.post(
+            url,
+            json=updated_client,
+            headers=self._request_headers({
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            }),
+        ) as response:
+            response_text = await response.text()
+            if response.status != 200:
+                raise XUIServiceError(
+                    f"Could not update 3X-UI client, HTTP "
+                    f"{response.status}: {response_text[:500]}"
+                )
+            try:
+                data = json.loads(response_text)
+            except json.JSONDecodeError as exc:
+                raise XUIServiceError(
+                    "3X-UI returned invalid updateClient JSON"
+                ) from exc
+
+        if not isinstance(data, dict) or data.get("success") is not True:
+            raise XUIServiceError(
+                f"Could not update 3X-UI client: "
                 f"{data.get('msg') if isinstance(data, dict) else 'unexpected response'}"
             )
         await self._invalidate_clients_cache()

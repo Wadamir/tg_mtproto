@@ -146,6 +146,8 @@ MESSAGES = {
     "vpn_reissue_approved": "QR-код перевыпущен.\nНовый срок окончания действия: {expires_at}",
     "vpn_reissue_admin_approved": "QR-код перевыпущен для {name} (TG: <code>{telegram_id}</code>).",
     "vpn_reissue_declined": "Запрос на перевыпуск QR-кода отклонён.",
+    "vpn_reissue_admin_reissued_alert": "QR-код перевыпущен",
+    "vpn_reissue_declined_alert": "Перевыпуск отклонён",
     "vpn_extension_sent": "Запрос на продление был отправлен: {requested_at}",
     "vpn_extension_requested": "Запрос на продление отправлен.",
     "vpn_extension_notification": (
@@ -159,6 +161,7 @@ MESSAGES = {
     "vpn_extension_approved": "Продление на {hours} ч. одобрено.\nНовый срок окончания действия: {expires_at}\nОсталось: {remaining}",
     "vpn_extension_admin_approved": "Продление одобрено: {name} (TG: <code>{telegram_id}</code>)\nНа: {hours} ч.\nНовый срок: {expires_at}",
     "vpn_extension_declined": "Продление QR-кода отклонено администратором.",
+    "vpn_extension_declined_alert": "Продление отклонено",
     "vpn_extension_declined_wait": "Повторно запросить продление можно будет через {remaining}.",
     "vpn_extension_failed": "Не удалось продлить QR-код. Попробуйте позже.",
     "support_rate_limited": "Отправка сообщений возможна не чаще 1 раза в час. Повторить можно через {remaining}.",
@@ -187,6 +190,7 @@ MESSAGES = {
     "admin_extension_requests": "Запросы на продление / перевыпуск",
     "admin_extension_requests_empty": "Нерешённых запросов на продление и перевыпуск нет.",
     "admin_vpn_expired": "истек",
+    "admin_vpn_lookup_failed": "не удалось получить",
     "admin_vpn_remaining": "ещё {days} дн. {hours} ч. {minutes} мин.",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"

@@ -1,6 +1,6 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from bot.services.xui import XUIService
 
@@ -77,6 +77,57 @@ class XUIClientCacheTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(refreshed, [{"id": "uuid-2"}])
         self.assertEqual(xui._fetch_client_usage.await_count, 2)
+
+    def test_client_email_is_unique_and_uses_issue_date(self):
+        with patch("bot.services.xui.uuid.uuid4") as uuid4:
+            uuid4.side_effect = [
+                MagicMock(hex="111111111111"),
+                MagicMock(hex="222222222222"),
+            ]
+            first = XUIService.build_client_email(
+                123,
+                "2026-12-05 15:41:27 UTC",
+            )
+            second = XUIService.build_client_email(
+                123,
+                "2026-12-05 15:41:27 UTC",
+            )
+
+        self.assertEqual(first, "tg_123_2026-12-05_11111111")
+        self.assertEqual(second, "tg_123_2026-12-05_22222222")
+        self.assertNotEqual(first, second)
+
+    async def test_get_client_state_does_not_fallback_to_telegram_id(self):
+        xui = XUIService(
+            panel_url="https://127.0.0.1:8443/panel/",
+            api_token="test",
+        )
+        xui.list_client_usage = AsyncMock(
+            return_value=[{
+                "id": "other-client",
+                "tgId": "123",
+                "email": "tg_123_2026-12-05_11111111",
+            }]
+        )
+
+        result = await xui.get_client_state("missing-client", 123)
+
+        self.assertIsNone(result)
+
+    async def test_base_path_discovery_is_only_requested_once(self):
+        xui = XUIService(
+            panel_url="https://127.0.0.1:8443/panel/",
+            api_token="test",
+        )
+        session = MagicMock()
+        session.get = AsyncMock()
+        xui._base_path_discovered = True
+        xui.panel_url = "https://127.0.0.1:8443/panel/"
+
+        await xui._discover_base_path(session)
+        await xui._discover_base_path(session)
+
+        session.get.assert_not_awaited()
 
 
 if __name__ == "__main__":

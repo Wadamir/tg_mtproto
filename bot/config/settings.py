@@ -1,5 +1,6 @@
 from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings
+from functools import cached_property
 from urllib.parse import urlparse
 
 
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     xui_expand_3: int = Field(default=168, alias="XUI_EXPAND_3")
     xui_expand_4: int = Field(default=720, alias="XUI_EXPAND_4")
     xui_access_url: str
-    xui_api_token: str
+    xui_api_token: str | None = None
     xui_username: str | None = None
     xui_pwd: str | None = None
     xui_inbound_id: int | None = None
@@ -72,7 +73,6 @@ class Settings(BaseSettings):
         env_names = {
             "bot_token": "BOT_TOKEN",
             "xui_access_url": "XUI_ACCESS_URL",
-            "xui_api_token": "XUI_API_TOKEN",
         }
         invalid = []
         for field_name, env_name in env_names.items():
@@ -114,7 +114,7 @@ class Settings(BaseSettings):
                     raise ValueError(
                         "BOT_MODERATOR_IDS must contain Telegram ID integers separated by commas"
                     ) from exc
-        return normalized.replace(",", ",")
+        return normalized
 
     @property
     def bot_moderator_ids(self) -> list[int]:
@@ -329,9 +329,12 @@ class Settings(BaseSettings):
         base_path = parsed.path.strip().strip("/")
         scheme = parsed.scheme.lower()
         port = parsed.port or (443 if scheme == "https" else 80)
-        return f"{scheme}://127.0.0.1:{port}/{base_path}/"
+        host = parsed.hostname or "127.0.0.1"
+        if not self.xui_verify_ssl:
+            host = "127.0.0.1"
+        return f"{scheme}://{host}:{port}/{base_path}/"
 
-    @property
+    @cached_property
     def xui_panel_host_header(self) -> str:
         parsed = urlparse(self.xui_access_url)
         port = parsed.port

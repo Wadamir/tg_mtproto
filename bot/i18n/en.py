@@ -135,6 +135,8 @@ MESSAGES = {
     "vpn_reissue_approved": "Your QR code has been reissued.\nNew expiry time: {expires_at}",
     "vpn_reissue_admin_approved": "QR code reissued for {name} (TG: <code>{telegram_id}</code>).",
     "vpn_reissue_declined": "Your QR code reissue request was declined.",
+    "vpn_reissue_admin_reissued_alert": "QR code reissued",
+    "vpn_reissue_declined_alert": "Reissue declined",
     "vpn_extension_sent": "Extension request was sent: {requested_at}",
     "vpn_extension_requested": "Extension request sent.",
     "vpn_extension_notification": (
@@ -148,6 +150,7 @@ MESSAGES = {
     "vpn_extension_approved": "Extension for {hours} hours has been approved.\nNew expiry time: {expires_at}\nRemaining: {remaining}",
     "vpn_extension_admin_approved": "Extension approved for {name} (TG: <code>{telegram_id}</code>)\nDuration: {hours} hours\nNew expiry: {expires_at}",
     "vpn_extension_declined": "Your QR code extension was declined by an administrator.",
+    "vpn_extension_declined_alert": "Extension declined",
     "vpn_extension_declined_wait": "You can request another extension in {remaining}.",
     "vpn_extension_failed": "Could not extend the QR code. Please try again later.",
     "support_rate_limited": "Messages can be sent no more than once per hour. Try again in {remaining}.",
@@ -176,6 +179,7 @@ MESSAGES = {
     "admin_extension_requests": "Extension / reissue requests",
     "admin_extension_requests_empty": "There are no pending extension or reissue requests.",
     "admin_vpn_expired": "expired",
+    "admin_vpn_lookup_failed": "could not retrieve",
     "admin_vpn_remaining": "{days}d {hours}h {minutes}m remaining",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"

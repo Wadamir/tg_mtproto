@@ -107,10 +107,8 @@ def _bot_rss_mb() -> float:
     return 0.0
 
 
-def _audio_disk_usage() -> tuple[dict, str]:
-    disk_path = Path("/storage/audio")
-    if not disk_path.exists():
-        disk_path = Path("/")
+def _disk_usage() -> tuple[dict, str]:
+    disk_path = Path("/")
     disk = shutil.disk_usage(disk_path)
     result = {
         "total_gb": round(disk.total / (1024 ** 3), 2),
@@ -122,7 +120,7 @@ def _audio_disk_usage() -> tuple[dict, str]:
 
 
 def collect_system_metrics() -> dict:
-    disk, disk_path = _audio_disk_usage()
+    disk, disk_path = _disk_usage()
     cpu_percent = _cpu_usage()
     _record_cpu_sample(cpu_percent)
     return {

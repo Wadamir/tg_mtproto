@@ -8,14 +8,14 @@ from aiogram.fsm.context import FSMContext
 from aiogram.filters import StateFilter
 from aiogram.types import Message
 
-from bot.admin.access import is_privileged
+from bot.admin.access import effective_role, is_privileged
 from bot.admin.commands import (
     handle_admin_stats,
     handle_admin_system,
     handle_admin_users,
 )
 from bot.config.settings import settings
-from bot.i18n import text
+from bot.i18n import language_codes, text
 from bot.keyboards.main import (
     admin_command_keyboard,
     admin_user_keyboard,
@@ -39,6 +39,7 @@ from bot.services.report_service import ReportService
 from bot.services.vpn_extension_service import VPNExtensionService
 from bot.services.xui import XUIService
 from bot.utils.telegram_retry import retry_telegram_call
+from bot.utils.time_utils import format_remaining_text
 from bot.user.commands import (
     AdminMessageStates,
     _ensure_registered,
@@ -56,6 +57,9 @@ logger = logging.getLogger(__name__)
 async def handle_admin_message(
     message: Message,
     user_repository: UserRepository,
+    xui_service: XUIService,
+    vpn_extension_service: VPNExtensionService,
+    report_service: ReportService,
     state: FSMContext,
 ) -> None:
     user = user_repository.get(message.from_user.id)
@@ -64,6 +68,39 @@ async def handle_admin_message(
     if message.text and message.text.strip() == "/start":
         await state.clear()
         await handle_start(message, user_repository, state)
+        return
+
+    menu_texts = set()
+    for locale in language_codes():
+        for key in (
+            "command_language",
+            "command_vpn",
+            "command_donate",
+            "command_admin_message",
+            "command_help",
+            "admin_extension_requests",
+            "stats_users_button",
+            "stats_donations_button",
+            "stats_3xui_button",
+            "moderator_stats_button",
+            "role_user",
+            "role_moderator",
+            "role_admin",
+        ):
+            menu_texts.add(text(locale, key))
+    if message.text in menu_texts or (
+        message.text
+        and message.text.strip().startswith("/")
+    ):
+        await state.clear()
+        await handle_text_menu(
+            message,
+            user_repository,
+            xui_service,
+            vpn_extension_service,
+            report_service,
+            state,
+        )
         return
 
     text_value = (message.text or "").strip()
@@ -87,9 +124,10 @@ async def handle_admin_message(
             available_at = last_sent + timedelta(hours=1)
             if available_at > now:
                 remaining = available_at - now
-                hours, remainder = divmod(int(remaining.total_seconds()), 3600)
-                minutes = remainder // 60
-                wait_text = f"{hours} ч {minutes} мин" if hours else f"{minutes} мин"
+                wait_text = format_remaining_text(
+                    language,
+                    remaining.total_seconds(),
+                )
                 await message.answer(
                     text(language, "support_rate_limited", remaining=wait_text)
                 )
@@ -190,9 +228,10 @@ async def handle_text_menu(
                 available_at = last_sent + timedelta(hours=1)
                 if available_at > now:
                     remaining = available_at - now
-                    hours, remainder = divmod(int(remaining.total_seconds()), 3600)
-                    minutes = remainder // 60
-                    wait_text = f"{hours} ч {minutes} мин" if hours else f"{minutes} мин"
+                    wait_text = format_remaining_text(
+                        language,
+                        remaining.total_seconds(),
+                    )
                     await message.answer(
                         text(
                             language,
@@ -266,12 +305,13 @@ async def handle_text_menu(
                     now = datetime.now(timezone.utc)
                     if status.decline_available_at > now:
                         remaining = status.decline_available_at - now
-                        hours, remainder = divmod(int(remaining.total_seconds()), 3600)
-                        minutes = remainder // 60
                         caption += "\n\n" + text(
                             language,
                             "vpn_extension_declined_wait",
-                            remaining=f"{hours} ч {minutes} мин",
+                            remaining=format_remaining_text(
+                                language,
+                                remaining.total_seconds(),
+                            ),
                         )
                 if (
                     status.pending_status not in (None, "approved")
@@ -297,12 +337,13 @@ async def handle_text_menu(
             now = datetime.now(timezone.utc)
             if status.decline_available_at > now:
                 remaining = status.decline_available_at - now
-                hours, remainder = divmod(int(remaining.total_seconds()), 3600)
-                minutes = remainder // 60
                 caption += "\n\n" + text(
                     language,
                     "vpn_extension_declined_wait",
-                    remaining=f"{hours} ч {minutes} мин",
+                    remaining=format_remaining_text(
+                        language,
+                        remaining.total_seconds(),
+                    ),
                 )
         elif status.reply_action == "extension":
             reply_markup = vpn_extension_keyboard(language)
@@ -316,7 +357,10 @@ async def handle_text_menu(
         await message.answer(caption, reply_markup=reply_markup)
         return
 
-    active_role = user.get("active_role", "user") if user else "user"
+    active_role = effective_role(
+        user,
+        message.from_user.id if message.from_user is not None else 0,
+    )
 
     if (
         message.text == text(language, "admin_extension_requests")
@@ -352,7 +396,12 @@ async def handle_text_menu(
         and active_role in ("moderator", "admin")
     ):
         if active_role == "admin":
-            await handle_admin_stats(message, user_repository, "admin")
+            await handle_admin_stats(
+                message,
+                user_repository,
+                "admin",
+                xui_service,
+            )
         else:
             await message.answer(report_service.get_expiring_report(language))
         return
@@ -366,7 +415,12 @@ async def handle_text_menu(
         )
     ):
         if active_role == "admin":
-            await handle_admin_stats(message, user_repository, "admin")
+            await handle_admin_stats(
+                message,
+                user_repository,
+                "admin",
+                xui_service,
+            )
         else:
             await handle_moderator_stats(message, user_repository)
         return
@@ -385,7 +439,12 @@ async def handle_text_menu(
             return
         if message.text == text(language, "command_stats"):
             if active_role == "admin":
-                await handle_admin_stats(message, user_repository, "admin")
+                await handle_admin_stats(
+                    message,
+                    user_repository,
+                    "admin",
+                    xui_service,
+                )
             else:
                 await handle_moderator_stats(message, user_repository)
             return

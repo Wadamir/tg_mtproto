@@ -507,13 +507,54 @@ class UserRepository:
         if status not in ("approved", "declined"):
             return None
         with self.database._connect() as connection:
+            allowed_status = "processing" if status == "approved" else "pending"
             cursor = connection.execute(
                 """
                 UPDATE vpn_reissue_requests
                 SET status = ?, handled_at = ?, handled_by = ?
+                WHERE id = ? AND status = ?
+                """,
+                (status, handled_at, handled_by, request_id, allowed_status),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_reissue_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def claim_reissue_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_reissue_requests
+                SET status = 'processing',
+                    handled_at = '',
+                    handled_by = NULL
                 WHERE id = ? AND status = 'pending'
                 """,
-                (status, handled_at, handled_by, request_id),
+                (request_id,),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM vpn_reissue_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def release_reissue_request(self, request_id: int) -> dict | None:
+        with self.database._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE vpn_reissue_requests
+                SET status = 'pending',
+                    handled_at = '',
+                    handled_by = NULL
+                WHERE id = ? AND status = 'processing'
+                """,
+                (request_id,),
             )
             if cursor.rowcount == 0:
                 return None

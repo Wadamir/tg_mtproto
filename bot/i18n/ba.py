@@ -132,6 +132,8 @@ MESSAGES = {
     "vpn_reissue_approved": "QR-код яңынан сығарылды.\nЯңы тамамланыу ваҡыты: {expires_at}",
     "vpn_reissue_admin_approved": "QR-код {name} өсөн яңынан сығарылды (TG: <code>{telegram_id}</code>).",
     "vpn_reissue_declined": "QR-кодты яңынан сығарыу һоратыуы кире ҡағылды.",
+    "vpn_reissue_admin_reissued_alert": "QR-код яңынан сығарылды",
+    "vpn_reissue_declined_alert": "Яңынан сығарыу кире ҡағылды",
     "vpn_extension_sent": "Оҙайтыуға һоратыу ебәрелде: {requested_at}",
     "vpn_extension_requested": "Оҙайтыуға һоратыу ебәрелде.",
     "vpn_extension_notification": (
@@ -145,6 +147,7 @@ MESSAGES = {
     "vpn_extension_approved": "{hours} сәғәт оҙайтыу раҫланды.\nЯңы тамамланыу ваҡыты: {expires_at}\nҠалған: {remaining}",
     "vpn_extension_admin_approved": "Оҙайтыу раҫланды: {name} (TG: <code>{telegram_id}</code>)\nВаҡыт: {hours} сәғәт\nЯңы ваҡыты: {expires_at}",
     "vpn_extension_declined": "QR-кодты оҙайтыу администратор тарафынан кире ҡағылды.",
+    "vpn_extension_declined_alert": "Оҙайтыу кире ҡағылды",
     "vpn_extension_declined_wait": "Яңы оҙайтыу һоратыуын {remaining} һуң ебәреп була.",
     "vpn_extension_failed": "QR-кодты оҙайтып булманы. Һуңынан тағы ҡарағыҙ.",
     "support_rate_limited": "Хәбәрҙәр 1 сәғәттә бер тапҡырҙан күберәк ебәрелмәй. {remaining} һуң ҡабатлап була.",
@@ -173,6 +176,7 @@ MESSAGES = {
     "admin_extension_requests": "Оҙайтыу / яңынан сығарыу һоратыуҙары",
     "admin_extension_requests_empty": "Сиҙелмәгән оҙайтыу һәм яңынан сығарыу һоратыуҙары юҡ.",
     "admin_vpn_expired": "ваҡыты бөткән",
+    "admin_vpn_lookup_failed": "алыу мөмкин түгел",
     "admin_vpn_remaining": "тағы {days} көн {hours} сәғәт {minutes} минут",
     "admin_user_row": (
         "ID: <code>{telegram_id}</code>\n"

@@ -47,7 +47,6 @@ async def handle_vpn_extension_admin(
     if not _callback_is_privileged(callback):
         await callback.answer(text("ru", "admin_access_denied"), show_alert=True)
         return
-    await callback.answer("Обработка продления…")
     try:
         action, request_id_text = callback.data.split(":", 1)
         hours = int(action.removeprefix("vpn_extend_"))
@@ -206,8 +205,9 @@ async def handle_vpn_open_request(
         if user and user.get("username")
         else text("ru", "not_specified")
     )
+    language = user["language"] if user else "ru"
 
-    remaining = "не удалось получить"
+    remaining = text(language, "admin_vpn_lookup_failed")
     registration = user_repository.get_vpn_registration(request["vpn_registration_id"])
     if registration:
         try:
@@ -224,12 +224,14 @@ async def handle_vpn_open_request(
                     )
                     delta = expires_at - datetime.now(timezone.utc)
                     if delta.total_seconds() <= 0:
-                        remaining = "истек"
+                        remaining = text(language, "admin_vpn_expired")
                     else:
-                        hours = int(delta.total_seconds() // 3600)
-                        remaining = f"{hours // 24} дн. {hours % 24} ч."
+                        remaining = format_remaining_text(
+                            language,
+                            delta.total_seconds(),
+                        )
         except (XUIServiceError, aiohttp.ClientError, TimeoutError):
-            remaining = "не удалось получить"
+            remaining = text(language, "admin_vpn_lookup_failed")
 
     await callback.message.answer(
         text(
@@ -292,21 +294,27 @@ async def handle_vpn_extension_decline(
 
     user = user_repository.get(request["telegram_id"])
     language = user["language"] if user else "ru"
-    await callback.bot.send_message(
-        chat_id=request["telegram_id"],
-        text=(
-            text(language, "vpn_extension_declined")
-            + "\n"
-            + text(
-                language,
-                "vpn_extension_declined_wait",
-                remaining=format_remaining_text(
+    try:
+        await callback.bot.send_message(
+            chat_id=request["telegram_id"],
+            text=(
+                text(language, "vpn_extension_declined")
+                + "\n"
+                + text(
                     language,
-                    timedelta(hours=24).total_seconds()
-                ),
-            )
-        ),
-    )
+                    "vpn_extension_declined_wait",
+                    remaining=format_remaining_text(
+                        language,
+                        timedelta(hours=24).total_seconds()
+                    ),
+                )
+            ),
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify user about declined VPN extension request_id=%s",
+            request_id,
+        )
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
     except Exception:
@@ -315,7 +323,7 @@ async def handle_vpn_extension_decline(
             exc_info=True,
         )
     await callback.answer(
-        "Продление отклонено",
+        text("ru", "vpn_extension_declined_alert"),
         show_alert=True,
     )
 
@@ -342,16 +350,21 @@ async def handle_vpn_reissue_approve(
     if request is None or request["status"] != "pending":
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
+    if user_repository.claim_reissue_request(request_id) is None:
+        await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
+        return
     registration = user_repository.get_vpn_registration(request["vpn_registration_id"])
     if (
         registration is None
         or registration["telegram_id"] != request["telegram_id"]
         or registration["xui_client_id"] != request["xui_client_id"]
     ):
+        user_repository.release_reissue_request(request_id)
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
     owner = user_repository.get(request["telegram_id"])
     if owner is None:
+        user_repository.release_reissue_request(request_id)
         await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
         return
 
@@ -362,18 +375,16 @@ async def handle_vpn_reissue_approve(
             request["telegram_id"],
         )
         if old_client is None:
+            user_repository.release_reissue_request(request_id)
             await callback.answer(text("ru", "vpn_qr_expired"), show_alert=True)
             return
         old_email = str(old_client.get("email") or "").strip()
         expiry_ms = int(old_client.get("expiryTime", 0) or 0)
         remaining_ms = max(expiry_ms - int(now.timestamp() * 1000), 0)
         if remaining_ms <= 0:
+            user_repository.release_reissue_request(request_id)
             await callback.answer(text("ru", "vpn_qr_expired"), show_alert=True)
             return
-
-        if old_email:
-            await xui_service.delete_client(old_email)
-        user_repository.mark_registration_deleted(registration["id"])
 
         issued_at = now.strftime("%Y-%m-%d %H:%M:%S UTC")
         new_registration = await xui_service.create_registration(
@@ -387,6 +398,9 @@ async def handle_vpn_reissue_approve(
             duration_days=settings.vpn_duration_days,
             remaining_ms=remaining_ms,
         )
+        if old_email:
+            await xui_service.delete_client(old_email)
+        user_repository.mark_registration_deleted(registration["id"])
         saved = user_repository.save_vpn_registration(
             telegram_id=request["telegram_id"],
             xui_inbound_id=new_registration["xui_inbound_id"],
@@ -403,9 +417,11 @@ async def handle_vpn_reissue_approve(
             handled_at,
             "approved",
         ) is None:
+            user_repository.release_reissue_request(request_id)
             await callback.answer(text("ru", "vpn_extension_failed"), show_alert=True)
             return
     except (XUIServiceError, aiohttp.ClientError, TimeoutError):
+        user_repository.release_reissue_request(request_id)
         logger.exception(
             "VPN reissue failed for request_id=%s admin_id=%s",
             request_id,
@@ -416,41 +432,53 @@ async def handle_vpn_reissue_approve(
 
     language = owner["language"]
     image = FSInputFile(saved["qr_image_path"], filename="vpn-qr.png")
-    await callback.bot.send_photo(
-        chat_id=request["telegram_id"],
-        photo=image,
-        caption=text(
-            language,
-            "vpn_reissue_approved",
-            expires_at=saved["expires_at"],
-        ),
-    )
-    await callback.bot.send_message(
-        chat_id=callback.from_user.id,
-        text=text(
-            "ru",
-            "vpn_reissue_admin_approved",
-            name=escape(
-                " ".join(
-                    part
-                    for part in (owner["first_name"], owner["last_name"])
-                    if part
-                )
-                or (
-                    f"@{owner['username']}"
-                    if owner.get("username")
-                    else str(owner["telegram_id"])
-                )
+    try:
+        await callback.bot.send_photo(
+            chat_id=request["telegram_id"],
+            photo=image,
+            caption=text(
+                language,
+                "vpn_reissue_approved",
+                expires_at=saved["expires_at"],
             ),
-            telegram_id=request["telegram_id"],
-        ),
-    )
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify user about approved VPN reissue request_id=%s",
+            request_id,
+        )
+    try:
+        await callback.bot.send_message(
+            chat_id=callback.from_user.id,
+            text=text(
+                "ru",
+                "vpn_reissue_admin_approved",
+                name=escape(
+                    " ".join(
+                        part
+                        for part in (owner["first_name"], owner["last_name"])
+                        if part
+                    )
+                    or (
+                        f"@{owner['username']}"
+                        if owner.get("username")
+                        else str(owner["telegram_id"])
+                    )
+                ),
+                telegram_id=request["telegram_id"],
+            ),
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify admin about approved VPN reissue request_id=%s",
+            request_id,
+        )
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
     except Exception:
         pass
     await callback.answer(
-        "QR-код перевыпущен",
+        text("ru", "vpn_reissue_admin_reissued_alert"),
         show_alert=True,
     )
 
@@ -488,12 +516,21 @@ async def handle_vpn_reissue_decline(
         return
     owner = user_repository.get(request["telegram_id"])
     language = owner["language"] if owner else "ru"
-    await callback.bot.send_message(
-        chat_id=request["telegram_id"],
-        text=text(language, "vpn_reissue_declined"),
-    )
+    try:
+        await callback.bot.send_message(
+            chat_id=request["telegram_id"],
+            text=text(language, "vpn_reissue_declined"),
+        )
+    except Exception:
+        logger.exception(
+            "Could not notify user about declined VPN reissue request_id=%s",
+            request_id,
+        )
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
     except Exception:
         pass
-    await callback.answer("Перевыпуск отклонён", show_alert=True)
+    await callback.answer(
+        text("ru", "vpn_reissue_declined_alert"),
+        show_alert=True,
+    )

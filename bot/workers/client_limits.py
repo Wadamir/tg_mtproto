@@ -16,10 +16,7 @@ def _is_limit_reached(client: dict) -> tuple[bool, int, int, str]:
         raw_limit = int(raw_limit or 0)
     except (TypeError, ValueError):
         raw_limit = 0
-    if raw_limit > 0 and raw_limit < 1_000_000:
-        limit_bytes = raw_limit * 1024 * 1024 * 1024
-    else:
-        limit_bytes = raw_limit
+    limit_bytes = max(raw_limit, 0)
 
     expiry_time = int(client.get("expiryTime", 0) or 0)
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
@@ -71,10 +68,12 @@ async def run_client_limit_worker(
                 reached, used, limit, reason = _is_limit_reached(matching)
                 if not reached:
                     continue
+                if not bool(matching.get("enable", True)):
+                    continue
 
-                await xui.delete_client(
-                    client_email,
-                    invalidate_cache=False,
+                await xui.set_client_enabled(
+                    matching,
+                    enabled=False,
                 )
                 deleted_any = True
                 detected_at = datetime.now(timezone.utc).strftime(
@@ -90,12 +89,8 @@ async def run_client_limit_worker(
                     reason=reason,
                     detected_at=detected_at,
                 )
-                await asyncio.to_thread(
-                    repository.mark_registration_deleted,
-                    registration["id"],
-                )
                 logger.info(
-                    "VPN client deleted after limit: telegram_id=%s "
+                    "VPN client suspended after limit: telegram_id=%s "
                     "email=%s reason=%s [success]",
                     registration["telegram_id"],
                     client_email,

@@ -9,7 +9,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from bot.admin.system import collect_system_metrics
-from bot.admin.access import is_privileged
+from bot.admin.access import is_admin_message, is_privileged
 from bot.config.settings import settings
 from bot.i18n import text
 from bot.repositories.user_repository import UserRepository
@@ -18,6 +18,7 @@ from bot.i18n import text
 
 
 router = Router()
+router.message.filter(is_admin_message)
 
 
 def _sender_id(message: Message) -> int | None:
@@ -244,6 +245,7 @@ async def handle_admin_stats(
     message: Message,
     user_repository: UserRepository,
     required_role: str = "admin",
+    xui_service: XUIService | None = None,
 ) -> None:
     if not _admin(message, user_repository, required_role):
         await message.answer(text("en", "admin_access_denied"))
@@ -259,7 +261,7 @@ async def handle_admin_stats(
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
     stats = user_repository.admin_stats(now)
 
-    xui = XUIService(
+    xui = xui_service or XUIService(
         panel_url=settings.xui_panel_url,
         host_header=settings.xui_panel_host_header,
         api_token=settings.xui_api_token,
@@ -297,7 +299,7 @@ async def handle_admin_stats(
             up, down = _client_traffic(client)
             traffic = _bytes_to_mb(up + down)
             expiry_time = int(client.get("expiryTime", 0) or 0)
-            limit_bytes = int(client.get("totalGB", 0) or 0) * 1024 * 1024 * 1024
+            limit_bytes = max(int(client.get("totalGB", 0) or 0), 0)
             is_enabled = bool(client.get("enable", True))
             is_not_expired = expiry_time == 0 or expiry_time > now_ms
             is_not_limited = limit_bytes == 0 or up + down < limit_bytes

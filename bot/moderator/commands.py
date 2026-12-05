@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from datetime import datetime, timezone
 
+from bot.admin.access import is_moderator_message
 from bot.admin.commands import (
     handle_admin_system,
     handle_admin_users,
@@ -13,6 +14,7 @@ from bot.i18n import text
 
 
 router = Router()
+router.message.filter(is_moderator_message)
 
 
 @router.message(Command("system"))

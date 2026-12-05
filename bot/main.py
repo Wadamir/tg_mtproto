@@ -86,6 +86,7 @@ async def main():
         while True:
             try:
                 await dp.start_polling(bot)
+                break
             except TelegramNetworkError as exc:
                 logger.warning(
                     "Telegram polling network error; retrying in 5 seconds: %s",

@@ -6,6 +6,7 @@ import aiohttp
 from bot.i18n import text
 from bot.repositories.user_repository import UserRepository
 from bot.services.xui import XUIService, XUIServiceError
+from bot.utils.time_utils import format_remaining_text
 
 
 class ReportService:
@@ -40,7 +41,7 @@ class ReportService:
         if not requests:
             return text(language, "admin_extension_requests_empty"), []
 
-        lines = ["Нерешённые запросы на продление / перевыпуск:"]
+        lines = [text(language, "admin_extension_requests")]
         request_buttons = []
         now = self.clock()
 
@@ -56,7 +57,7 @@ class ReportService:
             if not name:
                 name = f"@{request['username']}" if request.get("username") else "—"
 
-            remaining = "не удалось получить"
+            remaining = text(language, "admin_vpn_lookup_failed")
             try:
                 client = await self.xui_service.get_client_state(
                     request["xui_client_id"],
@@ -71,12 +72,14 @@ class ReportService:
                         )
                         delta = expires_at - now
                         if delta.total_seconds() <= 0:
-                            remaining = "истек"
+                            remaining = text(language, "admin_vpn_expired")
                         else:
-                            hours = int(delta.total_seconds() // 3600)
-                            remaining = f"{hours // 24} дн. {hours % 24} ч."
+                            remaining = format_remaining_text(
+                                language,
+                                delta.total_seconds(),
+                            )
             except (XUIServiceError, aiohttp.ClientError, TimeoutError):
-                remaining = "не удалось получить"
+                remaining = text(language, "admin_vpn_lookup_failed")
 
             lines.append(
                 f"{emoji} #{request['id']} | TG: <code>{request['telegram_id']}</code> | "

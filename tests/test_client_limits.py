@@ -1,22 +1,25 @@
+import asyncio
 import unittest
+from unittest.mock import AsyncMock, MagicMock
 
 from bot.workers.client_limits import (
     _find_matching_client,
     _is_limit_reached,
+    run_client_limit_worker,
 )
 
 
 class ClientLimitMatchingTests(unittest.TestCase):
-    def test_reads_totalgb_as_gigabytes_when_value_is_small(self):
+    def test_reads_totalgb_as_bytes_even_when_value_is_small(self):
         reached, _, limit, reason = _is_limit_reached({
             "up": 10,
             "down": 10,
             "totalGB": 20,
         })
 
-        self.assertFalse(reached)
-        self.assertEqual(limit, 20 * 1024 * 1024 * 1024)
-        self.assertEqual(reason, "")
+        self.assertTrue(reached)
+        self.assertEqual(limit, 20)
+        self.assertEqual(reason, "traffic_limit")
 
     def test_reads_totalgb_as_bytes_when_value_is_large(self):
         limit_in_bytes = 20 * 1024 * 1024 * 1024
@@ -59,6 +62,50 @@ class ClientLimitMatchingTests(unittest.TestCase):
         matching = _find_matching_client(clients, registration)
 
         self.assertIsNone(matching)
+
+
+class ClientLimitWorkerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_worker_suspends_instead_of_deleting_registration(self):
+        repository = MagicMock()
+        repository.active_vpn_registrations.return_value = [{
+            "id": 10,
+            "telegram_id": 123,
+            "xui_inbound_id": 1,
+            "xui_client_id": "uuid-client-1",
+        }]
+        repository.save_limit_event = MagicMock()
+
+        xui = MagicMock()
+        xui.list_client_usage = AsyncMock(return_value=[{
+            "id": "uuid-client-1",
+            "email": "tg_123_2026-12-05_11111111",
+            "enable": True,
+            "up": 20,
+            "down": 0,
+            "totalGB": 20,
+        }])
+        xui.set_client_enabled = AsyncMock()
+        xui.delete_client = AsyncMock()
+        xui.invalidate_clients_cache = AsyncMock()
+
+        async def stop_sleep(_):
+            raise asyncio.CancelledError
+
+        with unittest.mock.patch(
+            "bot.workers.client_limits.asyncio.sleep",
+            side_effect=stop_sleep,
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                await run_client_limit_worker(repository, xui, interval_seconds=300)
+
+        xui.set_client_enabled.assert_awaited_once()
+        self.assertFalse(
+            xui.set_client_enabled.await_args.args[1]
+            if len(xui.set_client_enabled.await_args.args) > 1
+            else xui.set_client_enabled.await_args.kwargs["enabled"]
+        )
+        xui.delete_client.assert_not_awaited()
+        repository.mark_registration_deleted.assert_not_called()
 
 
 if __name__ == "__main__":

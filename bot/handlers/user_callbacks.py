@@ -4,7 +4,7 @@ import logging
 
 import aiohttp
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import (
     CallbackQuery,
     FSInputFile,
@@ -187,6 +187,7 @@ async def handle_vpn_recreate_yes(
     callback: CallbackQuery,
     user_repository: UserRepository,
     xui_service: XUIService,
+    vpn_extension_service: VPNExtensionService,
 ) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
@@ -197,9 +198,15 @@ async def handle_vpn_recreate_yes(
         await callback.answer(text("en", "choose_language_first"), show_alert=True)
         return
 
-    registration = user_repository.latest_vpn_registration(callback.from_user.id)
-    if registration:
-        user_repository.clear_vpn_registration(registration["id"])
+    status = await vpn_extension_service.get_user_vpn_status(
+        callback.from_user.id,
+    )
+    if status.kind != "recreate":
+        await callback.answer(
+            text(language, "vpn_recreate_declined"),
+            show_alert=True,
+        )
+        return
 
     from bot.user.commands import handle_register
 
@@ -311,24 +318,35 @@ async def handle_vpn_extension_request(
         )
     )
     for index, privileged_id in enumerate(privileged_ids):
-        admin_message = await callback.bot.send_message(
-            chat_id=privileged_id,
-            text=text(
-                language,
-                "vpn_extension_notification",
-                name=escape(name),
-                telegram_id=user["telegram_id"],
-                username=username,
-                remaining=remaining_text,
-                requested_at=requested_at,
-            ),
-            reply_markup=vpn_extension_admin_keyboard(saved["id"]),
-        )
-        if index == 0:
-            user_repository.save_extension_admin_message(
-                saved["id"],
-                privileged_id,
-                admin_message.message_id,
+        try:
+            admin_message = await callback.bot.send_message(
+                chat_id=privileged_id,
+                text=text(
+                    language,
+                    "vpn_extension_notification",
+                    name=escape(name),
+                    telegram_id=user["telegram_id"],
+                    username=username,
+                    remaining=remaining_text,
+                    requested_at=requested_at,
+                ),
+                reply_markup=vpn_extension_admin_keyboard(saved["id"]),
+            )
+            if index == 0:
+                user_repository.save_extension_admin_message(
+                    saved["id"],
+                    privileged_id,
+                    admin_message.message_id,
+                )
+        except TelegramForbiddenError:
+            logger.warning(
+                "Privileged recipient blocked the bot",
+                extra={"telegram_id": privileged_id},
+            )
+        except Exception:
+            logger.exception(
+                "Could not notify privileged recipient",
+                extra={"telegram_id": privileged_id},
             )
     await callback.answer(text(language, "vpn_extension_requested"), show_alert=True)
 
@@ -417,24 +435,35 @@ async def handle_vpn_reissue_request(
         )
     )
     for index, privileged_id in enumerate(privileged_ids):
-        admin_message = await callback.bot.send_message(
-            chat_id=privileged_id,
-            text=text(
-                language,
-                "vpn_reissue_notification",
-                name=escape(name),
-                telegram_id=user["telegram_id"],
-                username=username,
-                remaining=remaining_text,
-                requested_at=requested_at,
-            ),
-            reply_markup=vpn_reissue_admin_keyboard(saved["id"]),
-        )
-        if index == 0:
-            user_repository.save_reissue_admin_message(
-                saved["id"],
-                privileged_id,
-                admin_message.message_id,
+        try:
+            admin_message = await callback.bot.send_message(
+                chat_id=privileged_id,
+                text=text(
+                    language,
+                    "vpn_reissue_notification",
+                    name=escape(name),
+                    telegram_id=user["telegram_id"],
+                    username=username,
+                    remaining=remaining_text,
+                    requested_at=requested_at,
+                ),
+                reply_markup=vpn_reissue_admin_keyboard(saved["id"]),
+            )
+            if index == 0:
+                user_repository.save_reissue_admin_message(
+                    saved["id"],
+                    privileged_id,
+                    admin_message.message_id,
+                )
+        except TelegramForbiddenError:
+            logger.warning(
+                "Privileged recipient blocked the bot",
+                extra={"telegram_id": privileged_id},
+            )
+        except Exception:
+            logger.exception(
+                "Could not notify privileged recipient",
+                extra={"telegram_id": privileged_id},
             )
     await callback.answer(text(language, "vpn_reissue_requested"), show_alert=True)
 
@@ -472,6 +501,16 @@ async def handle_successful_payment(
     ):
         logger.warning(
             "Rejected successful donation payment with invalid payload from tg_id=%s",
+            message.from_user.id,
+        )
+        return
+    if (
+        payment.currency != "XTR"
+        or payment.total_amount != int(parts[2])
+    ):
+        logger.warning(
+            "Rejected successful donation payment with invalid currency/amount "
+            "from tg_id=%s",
             message.from_user.id,
         )
         return
